@@ -8,6 +8,33 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const mediaContract = readFileSync(new URL('../../assets/call/lesson-media-command.js', import.meta.url), 'utf8');
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
+test('native board call sends device and playback observations through the current lesson grant and closes the timer', () => {
+  const c = stage().context, events = [], grants = [], sampled = [], stops = [];
+  let nextTimer = 0, timer = null;
+  c.setInterval = fn => { timer = fn; return ++nextTimer; };
+  c.clearInterval = () => { timer = null; };
+  c.window.LarnesBoard = { attachDiagnostics(scope, token) {
+    grants.push([scope, token]);
+    return { isEnabled: () => token !== 'disabled', record: event => events.push(event), stop: () => stops.push(token) };
+  }, createVideoPathProbe: () => input => sampled.push(input), endSession() {} };
+  c.boardInstalled = true;
+  c.room = {}; c.callJoined = true; c.localEndpoint = 'publisher';
+  const scope = '30000000-0000-4000-8000-000000000001', breakout = 'providerroom';
+  c.passHold = { mainRoom: scope, room: breakout, roomJid: breakout + '@breakout.meet.jitsi', jwt: 'valid' };
+  c.updateCallDiagnostics(c.passHold);
+  c.post('camera-failed', 'denied'); timer();
+  assert.deepEqual(grants, [[scope, 'valid']]);
+  assert.equal(events[0].code, 'denied'); assert.equal(sampled[0].scope, scope);
+  assert.equal(sampled[0].roomName, breakout); assert.equal(sampled[0].views[0].observation, 'denied');
+  c.updateCallDiagnostics({ room: scope, jwt: 'renewed' });
+  assert.deepEqual(grants[1], [scope, 'renewed']);
+  assert.equal(nextTimer, 1); assert.deepEqual(stops, ['valid']);
+  c.updateCallDiagnostics({ ...c.passHold, jwt: 'disabled' });
+  assert.equal(timer, null); assert.deepEqual(stops, ['valid', 'renewed', 'disabled']);
+  c.boardWorkspace = false;
+  c.updateCallDiagnostics(c.passHold); assert.equal(timer, null); assert.equal(grants.length, 3);
+});
+
 test('native call address preserves the provider domain and refuses foreign or incomplete breakout addresses', () => {
   const c = stage().context;
   const pass = { room: 'provider', roomJid: 'provider@breakout.meet.jitsi', mainRoom: 'lesson', xmppDomain: 'meet.jitsi' };

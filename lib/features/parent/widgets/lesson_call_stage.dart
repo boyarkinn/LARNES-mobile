@@ -743,6 +743,7 @@ class _LessonCallStageState extends State<LessonCallStage>
       ..._clientVersion,
       'childId': widget.childId,
       'drawMode': board.drawMode,
+      'controlRevision': board.controlRevision,
       'exercises': board.exercises,
       'personalRuns': board.personalRuns,
       'videos': board.videos,
@@ -1580,11 +1581,20 @@ class _LessonCallStageState extends State<LessonCallStage>
         args.first is! Map)
       return {'accepted': false};
     final request = Map<String, dynamic>.from(args.first as Map);
-    if (request['gen'] != _boardGen ||
-        request['roomId'] != board.focusRoomId ||
-        request['body'] is! Map)
-      return {'accepted': false};
+    if (request['body'] is! Map) return {'accepted': false};
     final body = Map<String, dynamic>.from(request['body'] as Map);
+    if (body['kind'] == 'scene') {
+      if (body['lessonSessionId'] != board.lessonSessionId) {
+        return {'accepted': false, 'reason': 'inactive'};
+      }
+      if (request['roomId'] != board.focusRoomId ||
+          body['roomId'] != board.focusRoomId ||
+          body['roomEpoch'] != board.roomEpoch) {
+        return {'accepted': false, 'reason': 'wrong-room'};
+      }
+    }
+    if (request['gen'] != _boardGen || request['roomId'] != board.focusRoomId)
+      return {'accepted': false};
     if (!{
       'audio',
       'field',
@@ -1597,7 +1607,7 @@ class _LessonCallStageState extends State<LessonCallStage>
       'personal',
     }.contains(body['kind']))
       return {'accepted': false};
-    if ((body['kind'] == 'scene' || body['kind'] == 'abacus') &&
+    if (body['kind'] == 'abacus' &&
         (body['roomId'] != board.focusRoomId ||
             body['roomEpoch'] != board.roomEpoch ||
             body['lessonSessionId'] != board.lessonSessionId))

@@ -2,10 +2,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:larnes_mobile/core/api/api_client.dart';
+import 'package:larnes_mobile/core/api/child_session_api_client.dart';
 import 'package:larnes_mobile/core/api/lesson_invite_guest_api.dart';
 import 'package:larnes_mobile/core/auth/lesson_guest_key_storage.dart';
 import 'package:larnes_mobile/core/auth/token_storage.dart';
 import 'package:larnes_mobile/core/time/user_time_zone.dart';
+import 'package:larnes_mobile/features/kiosk/api/kiosk_lesson_call_api.dart';
 import 'package:larnes_mobile/features/parent/models/lesson_child_board.dart';
 
 class _Token extends TokenStorage {
@@ -29,6 +31,25 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+  test('parent, guest and kiosk preserve the server drawing refusal and its revision', () async {
+    const refusal = {'accepted': false, 'reason': 'drawing-locked', 'controlRevision': 8};
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.test'));
+    addTearDown(() => dio.close(force: true));
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      handler.reject(DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response(requestOptions: options, statusCode: 409, data: refusal),
+      ));
+    }));
+    final client = ApiClient(dio: dio, tokenStorage: _Token());
+    final guest = LessonInviteGuestApi(client, storage: _Guest());
+    final kiosk = KioskLessonCallApi(ChildSessionApiClient(dio: dio));
+    const scene = {'kind': 'scene'};
+    expect(await client.parentApi.requestChildBoard(childId: 'child', body: scene), refusal);
+    expect(await guest.requestBoard(token: 'invite', body: scene), refusal);
+    expect(await kiosk.requestBoard(scene), refusal);
   });
   for (final guest in [false, true]) {
     test('${guest ? "guest" : "parent"} polling handles ETag, empty 304 and invalidation on failure', () async {

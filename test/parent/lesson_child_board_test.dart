@@ -51,6 +51,14 @@ void main() {
     expect(LessonChildBoard.fromJson(base)!.sceneGeneration, 0);
     expect(LessonChildBoard.fromJson({...base, 'sceneGeneration': 7})!.sceneGeneration, 7);
   });
+  test('carries the drawing permission revision from HTTP and live snapshots', () {
+    final snapshot = {'focusRoomId': 'main', 'drawMode': 'teacher', 'controlRevision': 3};
+    final http = LessonChildBoard.fromJson({...snapshot, 'status': 'ok', 'lessonSessionId': 'lesson'});
+    final live = LessonChildBoard.fromLiveSnapshot({...snapshot, 'drawMode': 'all', 'controlRevision': 4}, 'lesson');
+    expect(http!.controlRevision, 3);
+    expect(live!.controlRevision, 4);
+    expect(LessonChildBoard.fromLiveSnapshot({'focusRoomId': 'main'}, 'lesson')!.controlRevision, 0);
+  });
   test('the room title remains available for the accessible board name', () {
     final base = {'status': 'ok', 'lessonSessionId': 'lesson', 'focusRoomId': 'room'};
     expect(LessonChildBoard.fromJson(base)!.title, isEmpty);

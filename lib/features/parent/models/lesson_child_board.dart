@@ -1,6 +1,7 @@
 class LessonChildBoard {
   const LessonChildBoard({
     required this.drawMode,
+    this.controlRevision = 0,
     required this.exercises,
     required this.focusRoomId,
     required this.lessonSessionId,
@@ -24,6 +25,7 @@ class LessonChildBoard {
   });
 
   final String drawMode;
+  final int controlRevision;
   final List<Map<String, dynamic>> exercises;
   final String focusRoomId;
   final String lessonSessionId;
@@ -108,6 +110,7 @@ class LessonChildBoard {
     final participantIds = json['participantIds'];
     return LessonChildBoard(
       drawMode: json['drawMode'] == 'all' ? 'all' : 'teacher',
+      controlRevision: json['controlRevision'] is int ? json['controlRevision'] as int : 0,
       exercises: exercises,
       focusRoomId: focus,
       lessonSessionId: session,

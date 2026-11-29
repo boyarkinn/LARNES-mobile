@@ -173,7 +173,8 @@ class LessonInviteGuestApi {
       final response = await _client.dio.post('/api/invite/lesson/guest/board', queryParameters: {'token': token}, data: body, options: await _guestOptions());
       return _asJsonMap(response.data);
     } on DioException catch (error) {
-      if (body['kind'] == 'abacus' && error.response?.statusCode == 409) {
+      if ((body['kind'] == 'abacus' || body['kind'] == 'scene') &&
+          error.response?.statusCode == 409) {
         return _asJsonMap(error.response?.data);
       }
       return null;

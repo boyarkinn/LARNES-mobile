@@ -183,6 +183,56 @@
       var linkAutoAt = 0;
       var linkTimer = null;
       var passHold = null;
+      var callDiagnostics = null, videoPathProbe = null, videoPathTimer = null, cameraProblem = null;
+      function stopCallDiagnostics() {
+        if (videoPathTimer !== null) clearInterval(videoPathTimer);
+        if (callDiagnostics) callDiagnostics.stop();
+        callDiagnostics = null; videoPathTimer = null; videoPathProbe = null;
+      }
+      function updateCallDiagnostics(pass) {
+        if (!boardWorkspace || boardEnded || !boardInstalled || !window.LarnesBoard.attachDiagnostics || !pass) return;
+        var scope = pass.mainRoom || pass.room;
+        var next = window.LarnesBoard.attachDiagnostics(scope, pass.jwt);
+        if (callDiagnostics) callDiagnostics.stop();
+        callDiagnostics = next;
+        if (!next.isEnabled()) { stopCallDiagnostics(); return; }
+        if (!videoPathProbe) videoPathProbe = window.LarnesBoard.createVideoPathProbe(function (event) {
+          if (callDiagnostics) callDiagnostics.record(event);
+        });
+        if (videoPathTimer === null) videoPathTimer = setInterval(observeVideoPath, 4000);
+      }
+      function observeVideoPath() {
+        if (!callDiagnostics || !callDiagnostics.isEnabled() || !callJoined || !room || !passHold) return;
+        try {
+          var target = room, generation = attempt, track = localDesktop || localVideo;
+          var views = [{ direction: "send", endpoint: localEndpoint, source: localDesktop ? "screen" : "camera",
+            trackId: track && track.getTrack && track.getTrack() && track.getTrack().id,
+            observation: !localDesktop && cameraProblem ? cameraProblem : !localDesktop && wishMuted.video || track && track.isMuted() ? "muted"
+              : !track ? "missing" : localDesktop || publishedLocalTracks.has(track) ? "published" : "unpublished" }];
+          boardVideoBindings.forEach(function (entry, element) {
+            var remote = entry.track;
+            if (!element.isConnected || document.hidden || !lessonAppVisible || remote.isLocal() || remote.isMuted() || entry.attempt !== attempt) return;
+            var rect = element.getBoundingClientRect();
+            if (!rect.width || !rect.height || rect.right <= 0 || rect.bottom <= 0 || rect.left >= window.innerWidth || rect.top >= window.innerHeight) return;
+            var stalled = Date.now() - entry.progressAt >= 6000;
+            if (!stalled && entry.frames <= 0 && entry.time <= 0) return;
+            var type = remote.getVideoType && remote.getVideoType();
+            var view = { direction: "receive", endpoint: remote.getParticipantId(), source: type === "desktop" ? "screen" : type === "camera" ? "camera" : "unknown",
+              observation: stalled ? "stalled" : "playing", trackId: remote.getTrack && remote.getTrack() && remote.getTrack().id };
+            if (stalled) views.unshift(view); else views.push(view);
+          });
+          var pc = target.getActivePeerConnection && target.getActivePeerConnection();
+          void videoPathProbe({ room: target, scope: passHold.mainRoom || passHold.room, roomName: passHold.room,
+            generation: generation, pc: pc, views: views,
+            current: function () { return !leaving && callJoined && room === target && generation === attempt &&
+              (target.getActivePeerConnection && target.getActivePeerConnection()) === pc && callDiagnostics && callDiagnostics.isEnabled(); } });
+        } catch (_) { /* Telemetry is optional in older WebViews. */ }
+      }
+      function observeDeviceFailure(kind, reason) {
+        var safe = reason === "missing" || reason === "denied" || reason === "busy" ? reason : "failed";
+        if (kind === "video") cameraProblem = safe === "failed" ? "capture-failed" : safe;
+        if (callDiagnostics) callDiagnostics.record({ kind: "device.failed", generation: attempt, device: kind, code: safe });
+      }
       var boardWorkspace = true;
       var roomNames = { ru: "Общая", en: "Main", ar: "العامة" };
       var exerciseUpgrade = {
@@ -258,6 +308,8 @@
       var publishedLocalTracks = new Set();
 
       function post(kind, detail) {
+        if (kind === "camera-failed" || kind === "mic-failed") observeDeviceFailure(kind === "camera-failed" ? "video" : "audio", detail);
+        if (kind === "camera-on") cameraProblem = null;
         var bridge = window.flutter_inappwebview;
         if (bridge && bridge.callHandler) {
           bridge.callHandler("lessonCall", { kind: kind, detail: detail || "" });
@@ -935,7 +987,11 @@
           if (!bridge || !bridge.callHandler) return { ok: false, reason: "failed" };
           var permission = await bridge.callHandler("lessonMediaPermission", { device: kind, muted: command.muted, commandId: command.commandId });
           if (!current()) return { ok: false, reason: "superseded" };
-          if (!permission || permission.ok !== true) return { ok: false, reason: permission && permission.reason || "denied" };
+          if (!permission || permission.ok !== true) {
+            var reason = permission && permission.reason || "denied";
+            if (reason === "denied" || reason === "missing" || reason === "busy") observeDeviceFailure(kind, reason);
+            return { ok: false, reason: reason };
+          }
           if (!command.muted) deviceAllowed[kind] = true;
         }
         if (!current()) return { ok: false, reason: "disconnected" };
@@ -1204,6 +1260,7 @@
           boardState = "unsupported";  return;
         }
         boardInstalled = true;
+        updateCallDiagnostics(passHold);
         window.LarnesBoard.onAction = function (action) {
           if (action === "share") { toggleShare(); return; }
           post("workspace-action", action);
@@ -1405,6 +1462,8 @@
         }
         passHold = pass;
         applyBoardWorkspace(pass);
+        cameraProblem = null;
+        updateCallDiagnostics(pass);
         joining = true;
         var thisAttempt = attempt;
         if (window.JitsiMeetJS) {
@@ -2836,6 +2895,7 @@
         if (!force && sameAddress && !room && switchFailures >= 3) return;
         if (!force && sameAddress && room) {
           passHold = pass;
+          updateCallDiagnostics(pass);
           return;
         }
         var generation = ++roomSwitchGeneration;
@@ -2868,6 +2928,7 @@
       // document owner immediately; stale roster/asset callbacks cannot reopen it.
       function closeBoard() {
         if (boardEnded) return;
+        stopCallDiagnostics();
         boardEnded = true;
         clearBoardInbox(); boardParts = []; boardSourceChars = 0; boardRoster = null;
         if (boardInstalled) window.LarnesBoard.endSession();

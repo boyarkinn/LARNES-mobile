@@ -8,6 +8,19 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const mediaContract = readFileSync(new URL('../../assets/call/lesson-media-command.js', import.meta.url), 'utf8');
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
+test('native camera orientation is specific to a teacher endpoint and does not flip screen sharing', () => {
+  const c = stage().context, element = { style: {} };
+  c.teacherIds = ['camera-a', 'camera-b'];
+  c.mirroredCameras.add('camera-a');
+  const orient = (id, type) => {
+    c.orientVideo({ getParticipantId: () => id, getVideoType: () => type }, element);
+    return element.style.scale;
+  };
+  assert.equal(orient('camera-a', 'camera'), '-1 1');
+  assert.equal(orient('camera-a', 'desktop'), '');
+  assert.equal(orient('camera-b', 'camera'), '');
+});
+
 test('native board call sends device and playback observations through the current lesson grant and closes the timer', () => {
   const c = stage().context, events = [], grants = [], sampled = [], stops = [];
   let nextTimer = 0, timer = null;

@@ -35324,7 +35324,7 @@ body:has([data-teacher-group-journal]) .ops-group-sheet-attendance-mark {
 .message-notice__close svg{display:block;flex:none}
 .message-notice__close:hover{color:var(--notice-ink);background:var(--ops-card-muted,#00000008)}
 .message-nav-icon{position:relative;display:inline-flex;width:24px;height:24px;flex:none;align-items:center;justify-content:center}
-.message-nav-badge{position:absolute;inset-inline-end:0;top:0;transform:translate(45%,-30%);display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;box-sizing:border-box;border-radius:9px;padding-inline:3px;background:#e54460;color:#fff;box-shadow:0 0 0 2px var(--ops-sidebar,#eceef2);font-size:10px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums;pointer-events:none}
+.message-nav-badge{position:absolute;inset-inline-end:0;top:0;transform:translate(45%,-30%);display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;box-sizing:border-box;border-radius:9px;padding-inline:3px;background:#e54460;color:#fff;font-size:10px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums;pointer-events:none}
 .message-nav-badge:dir(rtl){transform:translate(-45%,-30%)}
 .message-sound-toggle{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:transparent;color:inherit;border:0;border-radius:10px;cursor:pointer}
 .message-notice[data-state=closed]{animation:message-notice-out .12s ease-in forwards}.message-notice[data-swipe=move]{transform:translateX(var(--radix-toast-swipe-move-x))}.message-notice[data-swipe=end]{transform:translateX(var(--radix-toast-swipe-end-x));opacity:0}

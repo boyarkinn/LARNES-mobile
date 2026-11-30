@@ -1278,7 +1278,7 @@
         applyBoardImages();
         window.LarnesBoard.setPresenceLabels({ teacher: boardLabels.presenceTeacher, participant: boardLabels.presenceParticipant });
         window.LarnesBoard.setLocale(nameLocale);
-        window.LarnesBoard.mount(document.getElementById("board"));
+        window.LarnesBoard.mount(document.getElementById("board"), { waitForServerScene: boardWorkspace });
         window.LarnesBoard.onRequest = function (body, roomId) {
           var bridge = window.flutter_inappwebview;
           if (!bridge || !bridge.callHandler || boardEnded) return Promise.resolve({ accepted: false });

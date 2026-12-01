@@ -649,10 +649,12 @@
       var videoHealthTimer = null;
       var videoReceiveTimer = null;
       var lastVideoConstraints = "";
+      var videoSizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(scheduleVideoReceive) : null;
       function unbindVideoTrack(element, expectedTrack) {
         var entry = boardVideoBindings.get(element);
         if (!entry || expectedTrack && entry.track !== expectedTrack) return;
         boardVideoBindings.delete(element);
+        if (videoSizeObserver) videoSizeObserver.unobserve(element);
         entry.version += 1;
         try { if (entry.track.detach) entry.track.detach(element); } catch (_) {}
         if (boardVideoBindings.size === 0 && videoHealthTimer) {
@@ -683,6 +685,7 @@
         var entry = { track: track, attempt: attempt, version: 0, time: -1, frames: -1,
           progressAt: Date.now(), recoveredAt: 0, recoveries: 0, failed: false };
         boardVideoBindings.set(element, entry);
+        if (videoSizeObserver) videoSizeObserver.observe(element);
         attachVideoEntry(element, entry);
         armVideoHealth();
         scheduleVideoReceive();
@@ -740,8 +743,12 @@
           var track = entry.track;
           if (!element.isConnected || entry.attempt !== attempt || track.isLocal && track.isLocal() || !track.getSourceName) return;
           var source = track.getSourceName(), rect = element.getBoundingClientRect();
-          if (!source || rect.width <= 0 || rect.height <= 0 || document.hidden || !lessonAppVisible) return;
-          var height = rect.height <= 180 ? 180 : rect.height <= 360 ? 360 : 720;
+          // Request the destination size during the gallery animation. Keep
+          // the measured size for videos under the board's zoom transform.
+          var moving = element.closest("[data-lesson-gallery-moving]");
+          var width = moving ? element.clientWidth : rect.width, size = moving ? element.clientHeight : rect.height;
+          if (!source || width <= 0 || size <= 0 || document.hidden || !lessonAppVisible) return;
+          var height = size <= 180 ? 180 : size <= 360 ? 360 : 720;
           constraints[source] = { maxHeight: Math.max(constraints[source] ? constraints[source].maxHeight : 0, height) };
           if (height === 720 && selected.indexOf(source) < 0) selected.push(source);
         });

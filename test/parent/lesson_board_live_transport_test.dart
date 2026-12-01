@@ -164,6 +164,7 @@ void main() {
               'abacus-preview',
               'abacus-hover',
               'abacus-owners',
+              'presentation',
             ],
           };
         },
@@ -196,6 +197,7 @@ void main() {
         'abacus-preview',
         'abacus-hover',
         'abacus-owners',
+        'presentation',
       ]);
       expect(socket.sent.single.containsKey('leaseId'), false);
       expect(transport.active, false);

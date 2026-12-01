@@ -16,6 +16,7 @@ class LessonChildBoard {
     this.participants = const [],
     this.participantIds,
     this.personalRuns = const [],
+    this.presentation,
     this.videos,
     this.rulerScale,
     this.abacus,
@@ -40,6 +41,7 @@ class LessonChildBoard {
   final List<dynamic> participants;
   final List<String>? participantIds;
   final List<dynamic> personalRuns;
+  final ({String mode, int revision})? presentation;
   final Map<String, dynamic>? videos;
   final num? rulerScale;
   final Map<String, dynamic>? abacus;
@@ -108,6 +110,11 @@ class LessonChildBoard {
     final revision = json['sceneRevision'];
     final epoch = json['roomEpoch'];
     final participantIds = json['participantIds'];
+    final rawPresentation = json['presentation'];
+    final viewMode = rawPresentation is Map ? rawPresentation['mode'] : null;
+    final viewRevision = rawPresentation is Map
+        ? rawPresentation['revision']
+        : null;
     return LessonChildBoard(
       drawMode: json['drawMode'] == 'all' ? 'all' : 'teacher',
       controlRevision: json['controlRevision'] is int ? json['controlRevision'] as int : 0,
@@ -129,6 +136,14 @@ class LessonChildBoard {
       personalRuns: json['personalRuns'] is List
           ? json['personalRuns'] as List
           : const [],
+      presentation:
+          viewMode is String &&
+              (viewMode == 'board' || viewMode == 'conversation') &&
+              viewRevision is int &&
+              viewRevision >= 0 &&
+              viewRevision <= 9007199254740991
+          ? (mode: viewMode, revision: viewRevision)
+          : null,
       videos: json['videos'] is Map
           ? Map<String, dynamic>.from(json['videos'] as Map)
           : null,

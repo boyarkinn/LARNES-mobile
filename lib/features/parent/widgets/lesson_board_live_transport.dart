@@ -210,6 +210,7 @@ class LessonBoardLiveTransport {
             'abacus-preview',
             'abacus-hover',
             'abacus-owners',
+            'presentation',
           ].where(features.contains),
       ],
     });

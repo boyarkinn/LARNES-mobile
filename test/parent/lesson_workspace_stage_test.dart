@@ -115,6 +115,7 @@ class _MediaHarness {
   String focusRoomId = 'main';
   int roomEpoch = 0;
   List<String>? participantIds;
+  Map<String, dynamic>? presentation;
   final handle = LessonCallStageHandle();
   Future<bool> Function()? leaveLesson;
   int leaves = 0;
@@ -210,6 +211,7 @@ class _MediaHarness {
                   'focusRoomId': focusRoomId,
                   'roomEpoch': roomEpoch,
                   if (participantIds != null) 'participantIds': participantIds,
+                  if (presentation != null) 'presentation': presentation,
                   'scene': [],
                   'exercises': [],
                 });
@@ -817,6 +819,32 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(f.boards, greaterThan(before));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'room presentation reaches the WebView without changing the board generation',
+    (tester) async {
+      final f = _MediaHarness()..presentation = {'mode': 'board', 'revision': 0};
+      await f.pump(tester);
+      final scripts = f.platform.controller.scripts;
+      Map<String, dynamic> lastRoomPayload() {
+        final script = scripts.lastWhere((value) => value.startsWith('setChildRoom('));
+        return jsonDecode(script.substring('setChildRoom('.length, script.length - 1))
+            as Map<String, dynamic>;
+      }
+
+      final before = lastRoomPayload();
+      expect(before['presentation'], {'mode': 'board', 'revision': 0});
+      f.presentation = {'mode': 'conversation', 'revision': 1};
+      await tester.pump(const Duration(milliseconds: 550));
+      await tester.pumpAndSettle();
+      final after = lastRoomPayload();
+      expect(after['presentation'], {'mode': 'conversation', 'revision': 1});
+      expect(after['gen'], before['gen']);
+      expect(after['sceneGeneration'], before['sceneGeneration']);
+      expect(after['focus'], 'main');
+      expect(f.passes, 0);
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -739,6 +739,7 @@ class _LessonCallStageState extends State<LessonCallStage>
       source: 'noteLessonClock(${board.serverNow})',
     );
     if (!mounted || _ended) return;
+    final presentation = board.presentation;
     final roomPayload = {
       ..._clientVersion,
       'childId': widget.childId,
@@ -746,6 +747,11 @@ class _LessonCallStageState extends State<LessonCallStage>
       'controlRevision': board.controlRevision,
       'exercises': board.exercises,
       'personalRuns': board.personalRuns,
+      if (presentation != null)
+        'presentation': {
+          'mode': presentation.mode,
+          'revision': presentation.revision,
+        },
       'videos': board.videos,
       'link': _boardLink,
       'epoch': board.roomEpoch,

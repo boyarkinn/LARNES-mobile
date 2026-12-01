@@ -2,6 +2,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:larnes_mobile/features/parent/models/lesson_child_board.dart';
 
 void main() {
+  test('maps confirmed presentation from HTTP and the focused live room', () {
+    final snapshot = {
+      'focusRoomId': 'breakout',
+      'presentation': {'mode': 'conversation', 'revision': 4},
+      'rooms': [
+        {'id': 'breakout', 'title': 'Room 2'},
+      ],
+    };
+    final http = LessonChildBoard.fromJson({
+      ...snapshot,
+      'status': 'ok',
+      'lessonSessionId': 'lesson',
+    })!;
+    final live = LessonChildBoard.fromLiveSnapshot(snapshot, 'lesson')!;
+    expect(http.presentation, (mode: 'conversation', revision: 4));
+    expect(live.presentation, http.presentation);
+    expect(live.focusRoomId, 'breakout');
+    final main = LessonChildBoard.fromLiveSnapshot({
+      'focusRoomId': 'main',
+      'presentation': {'mode': 'board', 'revision': 1},
+    }, 'lesson')!;
+    expect(main.presentation, (mode: 'board', revision: 1));
+  });
+
+  test('old or malformed room presentation leaves the default board mode', () {
+    for (final presentation in [
+      null,
+      'conversation',
+      {'mode': 'unknown', 'revision': 1},
+      {'mode': 'conversation', 'revision': -1},
+      {'mode': 'conversation', 'revision': 9007199254740992},
+    ]) {
+      expect(
+        LessonChildBoard.fromLiveSnapshot({
+          'focusRoomId': 'main',
+          'presentation': presentation,
+        }, 'lesson')!.presentation,
+        isNull,
+      );
+    }
+  });
+
   test('maps the abacus from HTTP and scoped live presence', () {
     final snapshot = {'focusRoomId': 'main'};
     final abacus = {

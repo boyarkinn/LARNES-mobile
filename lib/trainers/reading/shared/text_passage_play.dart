@@ -45,7 +45,6 @@ class _TextPassagePlayState extends State<TextPassagePlay> {
   late List<VanishUnit> _units;
   Future<void> _writes = Future.value();
   final _narrator = NarrationPlayer();
-  final _scroll = ScrollController();
   int _playToken = 0;
   bool _narrating = false;
   int get _duration =>
@@ -243,7 +242,6 @@ class _TextPassagePlayState extends State<TextPassagePlay> {
   void dispose() {
     _stop();
     unawaited(_persist());
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -262,7 +260,10 @@ class _TextPassagePlayState extends State<TextPassagePlay> {
         ? 'Finished reading'
         : 'Прочитал';
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+      padding: EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: widget.narration == null ? 28 : 0,
+      ),
       child: Column(
         children: [
           Expanded(
@@ -275,7 +276,7 @@ class _TextPassagePlayState extends State<TextPassagePlay> {
               focusTextOffset: widget.narration?.alignment?.endOffsetAt(
                 _elapsed,
               ),
-              scrollController: widget.narration == null ? null : _scroll,
+              followReading: widget.narration != null,
               hiddenOrder: widget.plan.disappearance
                   ? _elapsed ~/ widget.plan.letterPauseMs
                   : 0,

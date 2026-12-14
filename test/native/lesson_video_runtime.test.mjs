@@ -80,7 +80,7 @@ test('native bootstrap receives no media, cancels late leave, and has a finite d
 
 function jitsi(c) {
   const connections = [], conferences = [], calls = [];
-  const conferenceEvents = Object.fromEntries(['TRACK_ADDED', 'TRACK_REMOVED', 'TRACK_MUTE_CHANGED', 'USER_JOINED', 'USER_LEFT',
+  const conferenceEvents = Object.fromEntries(['TRACK_ADDED', 'TRACK_REMOVED', 'TRACK_MUTE_CHANGED', 'USER_JOINED', 'USER_LEFT', 'CONNECTION_RESTORED',
     'DISPLAY_NAME_CHANGED', 'CONFERENCE_JOINED', 'CONFERENCE_FAILED'].map(key => [key, key]));
   class Connection {
     xmpp = {
@@ -368,18 +368,156 @@ test('releasing one of two views preserves the other and a late attach failure c
   c.clearVideoBindings();
 });
 
-test('first-frame recovery reattaches only a stalled remote view, is bounded, and resets after real progress', async () => {
+test('without the SDK a frozen clock is not proof of a stuck renderer, only rejected attachments retry', async () => {
   const f = stage(), c = f.context, a = track('a-v0'), element = video();
   c.bindVideoTrack(a, element); await flush();
   await f.advance(35000);
-  assert.equal(a.attaches, 3); // initial + two soft recoveries; no conference join.
+  assert.equal(a.attaches, 1);
+  const b = track('b-v0');
+  b.attach = () => { b.attaches++; return Promise.reject(Error('attachment failed')); };
+  c.bindVideoTrack(b, video());
+  await flush();
   await f.advance(40000);
-  assert.equal(a.attaches, 3);
-  element.frames = 1; element.currentTime = 1;
-  await f.advance(2000);
-  await f.advance(14000);
-  assert.equal(a.attaches, 4);
+  assert.equal(b.attaches, 3);
+  assert.equal(a.attaches, 1);
   c.clearVideoBindings();
+});
+
+test('installed board does not mount a duplicate video grid under the workspace', () => {
+  const { context: c } = stage(), grid = { children: [] };
+  c.document.getElementById = id => id === 'grid' ? grid : null;
+  c.people = { pupil: { id: 'pupil', camera: track('pupil-v0') } };
+  c.window.LarnesBoard = {};
+  c.boardInstalled = c.boardWorkspace = true;
+  c.render();
+  assert.equal(grid.className, 'grid cover');
+  assert.equal(c.boardVideoBindings.size, 0);
+});
+
+test('the native receiver uses the current visible gallery and teacher roster even without a diagnostic grant', async () => {
+  const f = stage(), c = f.context;
+  const { conferences } = jitsi(c), decisions = [], samples = [], repairs = [], bw = [], events = [];
+  const streams = [], muteStates = [];
+  let gallery = true, observe, bound, resets = 0, muted = false, nativeId = 'frames';
+  const camera = Object.assign(track('teacher-v0'), {
+    getParticipantId: () => 'teacher', getType: () => 'video', getVideoType: () => 'camera',
+    isMuted: () => muted, getTrack: () => ({ id: nativeId }),
+  });
+  c.document.querySelector = query => gallery && query === '[data-lesson-presentation="conversation"]';
+  c.setInterval = fn => { observe = fn; return 42; };
+  c.clearInterval = () => { observe = null; };
+  c.boardInstalled = true;
+  c.window.LarnesBoard = {
+    images: 0, bind() {},
+    attachDiagnostics: () => ({ isEnabled: () => false, stop() {}, record: e => events.push(e) }),
+    createLessonVideoReceiver: () => ({
+      apply: (opts, force) => decisions.push({ ...opts, force }), bandwidth: (target, bps) => bw.push([target, bps]), reset: () => resets++,
+    }),
+    createLessonVideoBindings: opts => ({
+      bind: (id, element) => { bound = element ? id : null; }, setTrack: (id, t) => streams.push([id, t.getTrack().id]),
+      remove() {}, tick: () => muteStates.push(camera.isMuted()), clear() {},
+      constraints: () => ({ 'teacher-v0': { maxHeight: opts.foreground() ? 720 : 0 } }),
+      health: () => [{ endpointId: bound, visible: true, state: 'stalled', presentedFrames: 23, firstFrameMs: 120, stallMs: 6050, repairs: 1 }],
+      repairDecoded: (...args) => { repairs.push(args); return true; },
+    }),
+    createVideoPathProbe: publish => sample => { samples.push(sample); publish({ kind: 'video.path' }); },
+  };
+  c.join(mainPass);
+  const conf = conferences.at(-1);
+  conf.handlers.get('CONFERENCE_JOINED')();
+  c.teacherIds = ['teacher'];
+  c.people.teacher = { id: 'teacher', camera };
+  const item = video(700);
+  c.bindBoardVideo('teacher', item);
+  await f.advance(0);
+  assert.equal(bound, 'teacher');
+  assert.equal(decisions.at(-1).room, conf);
+  assert.equal(decisions.at(-1).mode, 'conversation');
+  assert.equal(decisions.at(-1).sources[0].teacher, true);
+  assert.equal(decisions.at(-1).constraints['teacher-v0'].maxHeight, 720);
+  gallery = false;
+  c.checkVideoHealth(); await f.advance(0);
+  assert.equal(decisions.at(-1).mode, 'board');
+  const beforeOpen = decisions.length;
+  conf.handlers.get('conference.dataChannelOpened')();
+  assert.equal(decisions.length, beforeOpen + 1);
+  assert.equal(decisions.at(-1).force, true);
+  conf.handlers.get('CONNECTION_RESTORED')();
+  assert.equal(decisions.at(-1).force, true);
+  const bandwidth = conf.handlers.get('conference.bridgeBweStatsReceived');
+  bandwidth(320000);
+  assert.deepEqual(bw, [[conf, 320000]]);
+  observe();
+  const input = samples.at(-1);
+  assert.equal(input.current(), true);
+  assert.equal(input.diagnosticEnabled(), false);
+  assert.equal(input.roomId, 'main');
+  assert.equal(input.views[0].firstFrameMs, 120);
+  assert.equal(input.views[0].presentedFrames, 23);
+  assert.equal(input.views[0].stallMs, 6050);
+  assert.equal(input.repairDecoded('teacher', 'frames', 7, 'connected'), true);
+  assert.deepEqual(repairs, [['teacher', 'frames', 7, 'connected']]);
+  assert.deepEqual(events, []);
+  muted = true; conf.handlers.get('TRACK_MUTE_CHANGED')(camera);
+  observe();
+  assert.equal(samples.at(-1).views.some(view => view.direction === 'receive'), false);
+  muted = false; nativeId = 'new-frames'; conf.handlers.get('TRACK_MUTE_CHANGED')(camera);
+  observe();
+  assert.deepEqual(muteStates.slice(-2), [true, false]);
+  assert.deepEqual(streams, [['teacher', 'frames'], ['teacher', 'new-frames']]);
+  assert.equal(samples.at(-1).views[0].trackId, 'new-frames');
+  c.setLessonAppVisible(false); await f.advance(0);
+  assert.equal(decisions.at(-1).enabled, false);
+  assert.equal(input.current(), false);
+  c.setLessonAppVisible(true);
+  await c.holdRoom();
+  assert.equal(resets, 1);
+  assert.equal(input.current(), false);
+  assert.equal(input.repairDecoded('teacher', 'frames', 7, 'connected'), false);
+  bandwidth(5000);
+  assert.equal(bw.length, 1);
+  c.stopCallDiagnostics();
+  assert.equal(observe, null);
+});
+
+test('native audio diagnostics follow the scoped receiver, app state and intentional room departure', async () => {
+  const { context: c } = stage(), calls = [];
+  let observe, active, route;
+  c.boardInstalled = true;
+  c.passHold = breakoutPass;
+  c.callRoomId = undefined;
+  c.setInterval = fn => { observe = fn; return 42; };
+  c.clearInterval = () => {};
+  c.document.body = { appendChild() {} };
+  c.document.createElement = () => ({ setAttribute() {}, play: () => Promise.reject(new Error('blocked')) });
+  c.window.LarnesBoard = {
+    bind() {},
+    attachDiagnostics: () => ({ isEnabled: () => true, stop() {} }),
+    createVideoPathProbe: () => () => {},
+    createLessonAudioPlaybackProbe: opts => ({
+      watch(audio, media, receiver) { active = audio; route = receiver; calls.push([media, receiver.scope, receiver.roomName, receiver.roomId, receiver.route]); },
+      blocked(audio) { calls.push(['blocked', audio === active]); },
+      forget(audio) { calls.push(['forget', audio === active]); },
+      tick() { calls.push(['tick', opts.visible()]); },
+      clear(reason) { calls.push(['clear', reason]); },
+    }),
+  };
+  c.updateCallDiagnostics(breakoutPass);
+  const t = track('teacher-a0');
+  c.attachRemoteAudio(t, 'teacher');
+  await flush();
+  assert.deepEqual(calls, [[t, 'lesson', 'provider', c.callRoomId, 'primary'], ['blocked', true]]);
+  const focus = 'c55be2f9-ae77-4ee3-8e59-c4abdd32a05c';
+  c.setChildRoom({ focus });
+  assert.equal(route.roomId, focus);
+  assert.equal(route.scope, 'lesson');
+  observe();
+  c.setLessonAppVisible(false);
+  assert.deepEqual(calls.slice(-2), [['tick', true], ['tick', false]]);
+  c.render = () => {};
+  await c.leaveConferenceOnly();
+  assert.deepEqual(calls.slice(-2), [['clear', 'route-changed'], ['forget', true]]);
+  c.stopCallDiagnostics();
 });
 
 test('hidden and local views do not trigger frame recovery, disconnected views are released', async () => {

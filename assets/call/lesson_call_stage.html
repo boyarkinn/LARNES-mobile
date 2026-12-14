@@ -185,48 +185,66 @@
       var linkTimer = null;
       var passHold = null;
       var callDiagnostics = null, videoPathProbe = null, videoPathTimer = null, cameraProblem = null;
+      var videoReceiver = null, remoteVideoViews = null, audioPlaybackProbe = null, callRoomId = "main";
+      function diagnosticsEnabled() { return !!callDiagnostics && callDiagnostics.isEnabled(); }
+      function recordCallEvent(event) { if (diagnosticsEnabled()) callDiagnostics.record(event); }
+      function foreground() { return lessonAppVisible && !document.hidden; }
       function stopCallDiagnostics() {
         if (videoPathTimer !== null) clearInterval(videoPathTimer);
+        if (audioPlaybackProbe) audioPlaybackProbe.clear("cleanup");
+        audioPlaybackProbe = null;
         if (callDiagnostics) callDiagnostics.stop();
         callDiagnostics = null; videoPathTimer = null; videoPathProbe = null;
       }
       function updateCallDiagnostics(pass) {
         if (!boardWorkspace || boardEnded || !boardInstalled || !window.LarnesBoard.attachDiagnostics || !pass) return;
-        var scope = pass.mainRoom || pass.room;
-        var next = window.LarnesBoard.attachDiagnostics(scope, pass.jwt);
+        var sdk = window.LarnesBoard, scope = pass.mainRoom || pass.room;
+        var next = sdk.attachDiagnostics(scope, pass.jwt);
         if (callDiagnostics) callDiagnostics.stop();
         callDiagnostics = next;
-        if (!next.isEnabled()) { stopCallDiagnostics(); return; }
-        if (!videoPathProbe) videoPathProbe = window.LarnesBoard.createVideoPathProbe(function (event) {
-          if (callDiagnostics) callDiagnostics.record(event);
-        });
-        if (videoPathTimer === null) videoPathTimer = setInterval(observeVideoPath, 4000);
+        // Adaptation and playback repair work locally even without a diagnostics grant.
+        if (!videoReceiver && sdk.createLessonVideoReceiver) videoReceiver = sdk.createLessonVideoReceiver();
+        if (!next.isEnabled() && !videoReceiver) { stopCallDiagnostics(); return; }
+        if (!videoPathProbe) videoPathProbe = sdk.createVideoPathProbe(recordCallEvent);
+        if (next.isEnabled() && !audioPlaybackProbe && sdk.createLessonAudioPlaybackProbe) {
+          audioPlaybackProbe = sdk.createLessonAudioPlaybackProbe({ enabled: diagnosticsEnabled, visible: foreground, record: recordCallEvent });
+          remoteAudios.forEach(function (entry, track) { watchRemoteAudio(track, entry); });
+        } else if (!next.isEnabled() && audioPlaybackProbe) {
+          audioPlaybackProbe.clear("cleanup");
+          audioPlaybackProbe = null;
+        }
+        if (videoPathTimer === null) videoPathTimer = setInterval(function () {
+          if (audioPlaybackProbe) audioPlaybackProbe.tick();
+          observeVideoPath();
+        }, 2000);
       }
       function observeVideoPath() {
-        if (!callDiagnostics || !callDiagnostics.isEnabled() || !callJoined || !room || !passHold) return;
+        if (!videoPathProbe || !callJoined || !room || !passHold || !foreground()) return;
         try {
           var target = room, generation = attempt, track = localDesktop || localVideo;
           var views = [{ direction: "send", endpoint: localEndpoint, source: localDesktop ? "screen" : "camera",
             trackId: track && track.getTrack && track.getTrack() && track.getTrack().id,
             observation: !localDesktop && cameraProblem ? cameraProblem : !localDesktop && wishMuted.video || track && track.isMuted() ? "muted"
               : !track ? "missing" : localDesktop || publishedLocalTracks.has(track) ? "published" : "unpublished" }];
-          boardVideoBindings.forEach(function (entry, element) {
-            var remote = entry.track;
-            if (!element.isConnected || document.hidden || !lessonAppVisible || remote.isLocal() || remote.isMuted() || entry.attempt !== attempt) return;
-            var rect = element.getBoundingClientRect();
-            if (!rect.width || !rect.height || rect.right <= 0 || rect.bottom <= 0 || rect.left >= window.innerWidth || rect.top >= window.innerHeight) return;
-            var stalled = Date.now() - entry.progressAt >= 6000;
-            if (!stalled && entry.frames <= 0 && entry.time <= 0) return;
+          var bindings = remoteVideoViews;
+          if (bindings) bindings.health().forEach(function (entry) {
+            var person = people[entry.endpointId], remote = person && shownTrack(person);
+            if (!entry.visible || !remote || remote.isLocal() || remote.isMuted() || entry.state === "hidden") return;
             var type = remote.getVideoType && remote.getVideoType();
-            var view = { direction: "receive", endpoint: remote.getParticipantId(), source: type === "desktop" ? "screen" : type === "camera" ? "camera" : "unknown",
-              observation: stalled ? "stalled" : "playing", trackId: remote.getTrack && remote.getTrack() && remote.getTrack().id };
-            if (stalled) views.unshift(view); else views.push(view);
+            var view = { direction: "receive", endpoint: entry.endpointId, source: type === "desktop" ? "screen" : type === "camera" ? "camera" : "unknown",
+              observation: entry.state, trackId: remote.getTrack && remote.getTrack() && remote.getTrack().id,
+              presentedFrames: entry.presentedFrames, firstFrameMs: entry.firstFrameMs, stallMs: entry.stallMs, repairs: entry.repairs };
+            if (entry.state === "stalled") views.unshift(view); else views.push(view);
           });
           var pc = target.getActivePeerConnection && target.getActivePeerConnection();
           void videoPathProbe({ room: target, scope: passHold.mainRoom || passHold.room, roomName: passHold.room,
-            generation: generation, pc: pc, views: views,
-            current: function () { return !leaving && callJoined && room === target && generation === attempt &&
-              (target.getActivePeerConnection && target.getActivePeerConnection()) === pc && callDiagnostics && callDiagnostics.isEnabled(); } });
+            generation: generation, pc: pc, views: views, roomId: callRoomId, receiver: videoReceiver || undefined,
+            diagnosticEnabled: diagnosticsEnabled,
+            repairDecoded: function (id, trackId, frames, state) {
+              return !!bindings && bindings === remoteVideoViews && bindings.repairDecoded(id, trackId, frames, state);
+            },
+            current: function () { return !leaving && !boardEnded && foreground() && callJoined && room === target && generation === attempt &&
+              (target.getActivePeerConnection && target.getActivePeerConnection()) === pc; } });
         } catch (_) { /* Telemetry is optional in older WebViews. */ }
       }
       function observeDeviceFailure(kind, reason) {
@@ -340,6 +358,13 @@
         });
       }
 
+      function watchRemoteAudio(track, entry) {
+        if (!audioPlaybackProbe || !passHold) return;
+        entry.route = { scope: passHold.mainRoom || passHold.room,
+          roomName: passHold.room, roomId: callRoomId, route: "primary", generation: attempt };
+        audioPlaybackProbe.watch(entry.audio, track, entry.route);
+      }
+
       function attachRemoteAudio(track, participantId) {
         if (remoteAudios.has(track)) return;
         var audio = document.createElement("audio");
@@ -348,6 +373,7 @@
         audio.setAttribute("playsinline", "");
         document.body.appendChild(audio);
         remoteAudios.set(track, entry);
+        watchRemoteAudio(track, entry);
         void startRemoteAudio(track, entry, true);
       }
 
@@ -367,6 +393,7 @@
         function finish(blocked) {
           if (!current()) return;
           entry.blocked = blocked;
+          if (blocked && audioPlaybackProbe) audioPlaybackProbe.blocked(audio);
           publishHearState();
         }
         function failed(error) {
@@ -402,6 +429,7 @@
         var entry = remoteAudios.get(track);
         if (!entry) return;
         remoteAudios.delete(track);
+        if (audioPlaybackProbe) audioPlaybackProbe.forget(entry.audio);
         releaseRemoteAudioNode(track, entry.audio);
         publishHearState();
       }
@@ -656,7 +684,13 @@
         boardVideoBindings.delete(element);
         if (videoSizeObserver) videoSizeObserver.unobserve(element);
         entry.version += 1;
-        try { if (entry.track.detach) entry.track.detach(element); } catch (_) {}
+        if (entry.managed && remoteVideoViews) {
+          remoteVideoViews.bind(entry.endpoint, null, element);
+          if (!Array.from(boardVideoBindings.values()).some(function (other) { return other.endpoint === entry.endpoint; }))
+            remoteVideoViews.remove(entry.endpoint);
+        } else {
+          try { if (entry.track.detach) entry.track.detach(element); } catch (_) {}
+        }
         if (boardVideoBindings.size === 0 && videoHealthTimer) {
           clearTimeout(videoHealthTimer); videoHealthTimer = null;
         }
@@ -676,51 +710,58 @@
         var mirror = knownTeacher(id) && mirroredCameras.has(id) && !(track.getVideoType && track.getVideoType() === "desktop");
         if (element.style) element.style.scale = mirror ? "-1 1" : "";
       }
-      function bindVideoTrack(track, element) {
+      function bindVideoTrack(track, element, endpoint) {
         if (!track || !element) return;
         orientVideo(track, element);
         var previous = boardVideoBindings.get(element);
         if (previous && previous.track === track && previous.attempt === attempt) return;
         unbindVideoTrack(element);
-        var entry = { track: track, attempt: attempt, version: 0, time: -1, frames: -1,
-          progressAt: Date.now(), recoveredAt: 0, recoveries: 0, failed: false };
+        var id = endpoint || (track.getParticipantId && track.getParticipantId());
+        var sdk = boardInstalled && window.LarnesBoard;
+        var managed = !!(id && track.isLocal && !track.isLocal() && sdk && sdk.createLessonVideoBindings);
+        var entry = { track: track, endpoint: id, managed: managed, attempt: attempt, version: 0,
+          recoveredAt: performance.now(), recoveries: 0, failed: false };
         boardVideoBindings.set(element, entry);
         if (videoSizeObserver) videoSizeObserver.observe(element);
-        attachVideoEntry(element, entry);
+        if (managed) {
+          if (!remoteVideoViews) remoteVideoViews = sdk.createLessonVideoBindings({
+            elements: new Map(), changed: scheduleVideoReceive, foreground: foreground,
+            attached: function (target) { playMedia(target); }, detached: function () {},
+          });
+          remoteVideoViews.setTrack(id, track);
+          remoteVideoViews.bind(id, element);
+        } else attachVideoEntry(element, entry);
         armVideoHealth();
         scheduleVideoReceive();
       }
       function clearVideoBindings() {
         boardVideoBindings.forEach(function (entry, element) { unbindVideoTrack(element, entry.track); });
+        if (remoteVideoViews) remoteVideoViews.clear();
+        remoteVideoViews = null;
+        if (videoReceiver) videoReceiver.reset();
         if (videoHealthTimer) clearTimeout(videoHealthTimer);
         if (videoReceiveTimer) clearTimeout(videoReceiveTimer);
         videoHealthTimer = null; videoReceiveTimer = null; lastVideoConstraints = "";
       }
-      function videoFrames(element) {
-        try {
-          var quality = element.getVideoPlaybackQuality && element.getVideoPlaybackQuality();
-          return quality && typeof quality.totalVideoFrames === "number" ? quality.totalVideoFrames : -1;
-        } catch (_) { return -1; }
+      function visibleVideo(rect) {
+        return foreground() && rect.width > 0 && rect.height > 0 &&
+          !(rect.right <= 0 || rect.bottom <= 0 || rect.left >= window.innerWidth || rect.top >= window.innerHeight);
       }
       function checkVideoHealth() {
-        var now = Date.now();
+        var now = performance.now();
         boardVideoBindings.forEach(function (entry, element) {
           if (!element.isConnected || entry.attempt !== attempt) { unbindVideoTrack(element, entry.track); return; }
-          var rect = element.getBoundingClientRect();
-          if (document.hidden || !lessonAppVisible || rect.width <= 0 || rect.height <= 0 || entry.track.isMuted && entry.track.isMuted()) {
-            entry.progressAt = now; return;
-          }
-          var frames = videoFrames(element), time = element.currentTime || 0;
-          if (frames > entry.frames && frames > 0 || time > entry.time && time > 0) {
-            entry.frames = frames; entry.time = time; entry.progressAt = now; entry.recoveries = 0; entry.failed = false; return;
-          }
-          if (entry.track.isLocal && entry.track.isLocal()) return;
-          if (entry.recoveries >= 2 || now - entry.recoveredAt < 10000 || !entry.failed && now - entry.progressAt < 12000) return;
+          // If the board SDK failed to load we can only prove an attach error.
+          // A frozen clock alone does not distinguish an outage from a stuck view.
+          if (entry.managed || !entry.failed || entry.track.isLocal && entry.track.isLocal() ||
+              entry.track.isMuted && entry.track.isMuted() || !visibleVideo(element.getBoundingClientRect())) return;
+          if (entry.recoveries >= 2 || now - entry.recoveredAt < 10000) return;
           entry.recoveries += 1; entry.recoveredAt = now; entry.failed = false;
           try { if (entry.track.detach) entry.track.detach(element); } catch (_) {}
           attachVideoEntry(element, entry);
         });
-        applyVideoReceive();
+        if (remoteVideoViews) remoteVideoViews.tick();
+        scheduleVideoReceive();
       }
       function armVideoHealth() {
         if (videoHealthTimer || boardVideoBindings.size === 0) return;
@@ -730,32 +771,38 @@
         if (videoReceiveTimer) return;
         videoReceiveTimer = setTimeout(function () { videoReceiveTimer = null; applyVideoReceive(); }, 0);
       }
-      function applyVideoReceive() {
+      function applyVideoReceive(force) {
         if (!room || !callJoined || !room.setReceiverConstraints) return;
-        var constraints = {}, selected = [];
+        var constraints = remoteVideoViews ? remoteVideoViews.constraints() : {}, sources = [];
         Object.keys(people).forEach(function (id) {
           var person = people[id], track = shownTrack(person);
           if (person.local || !track || !track.getSourceName) return;
           var source = track.getSourceName();
-          if (source) constraints[source] = { maxHeight: 0 };
+          if (!source) return;
+          if (!constraints[source]) constraints[source] = { maxHeight: 0 };
+          sources.push({ source: source, endpoint: id, teacher: knownTeacher(id),
+            screen: !!(track.getVideoType && track.getVideoType() === "desktop") });
         });
         boardVideoBindings.forEach(function (entry, element) {
           var track = entry.track;
-          if (!element.isConnected || entry.attempt !== attempt || track.isLocal && track.isLocal() || !track.getSourceName) return;
+          if (entry.managed || !element.isConnected || entry.attempt !== attempt || track.isLocal && track.isLocal() || !track.getSourceName) return;
           var source = track.getSourceName(), rect = element.getBoundingClientRect();
-          // Request the destination size during the gallery animation. Keep
-          // the measured size for videos under the board's zoom transform.
-          var moving = element.closest("[data-lesson-gallery-moving]");
-          var width = moving ? element.clientWidth : rect.width, size = moving ? element.clientHeight : rect.height;
-          if (!source || width <= 0 || size <= 0 || document.hidden || !lessonAppVisible) return;
-          var height = size <= 180 ? 180 : size <= 360 ? 360 : 720;
+          if (!source || !visibleVideo(rect)) return;
+          var height = rect.height <= 180 ? 180 : rect.height <= 360 ? 360 : 720;
           constraints[source] = { maxHeight: Math.max(constraints[source] ? constraints[source].maxHeight : 0, height) };
-          if (height === 720 && selected.indexOf(source) < 0) selected.push(source);
         });
+        if (videoReceiver) {
+          // Use the actually rendered mode. An active personal exercise can defer the class transition.
+          var conversation = document.querySelector && document.querySelector('[data-lesson-presentation="conversation"]');
+          videoReceiver.apply({ room: room, constraints: constraints, sources: sources,
+            mode: conversation ? "conversation" : "board", enabled: foreground() }, force === true);
+          return;
+        }
+        var selected = Object.keys(constraints).filter(function (source) { return constraints[source].maxHeight === 720; });
         // Keep the first low layer available while an incoming track gets a card.
         var settings = { lastN: -1, defaultConstraints: { maxHeight: 180 }, constraints: constraints, selectedSources: selected };
         var key = JSON.stringify(settings);
-        if (key === lastVideoConstraints) return;
+        if (!force && key === lastVideoConstraints) return;
         try { room.setReceiverConstraints(settings); lastVideoConstraints = key; } catch (_) {}
       }
       function bindBoardVideo(endpoint, element, releaseElement) {
@@ -772,8 +819,7 @@
         });
         if (!element) return;
         if (track) {
-          bindVideoTrack(track, element);
-          boardVideoBindings.get(element).endpoint = endpoint;
+          bindVideoTrack(track, element, endpoint);
         } else unbindVideoTrack(element);
       }
       function syncBoardPeople() {
@@ -793,8 +839,11 @@
         if (!root) {
           return;
         }
-        root.className = "grid" + (band ? " cover" : "") + (shownMode === "talk" && !band ? " talk" : "");
-        var tiles = band ? [] : talkTiles(orderedPeople());
+        // The SDK workspace already renders the visible participants. Avoid
+        // subscribing to a second, covered full-size grid underneath the board.
+        var covered = band || boardInstalled && boardWorkspace;
+        root.className = "grid" + (covered ? " cover" : "") + (shownMode === "talk" && !covered ? " talk" : "");
+        var tiles = covered ? [] : talkTiles(orderedPeople());
         var keep = {};
         for (var i = 0; i < tiles.length; i++) {
           var person = tiles[i];
@@ -1245,7 +1294,17 @@
       }
 
       var lessonAppVisible = true;
-      function setLessonAppVisible(value) { lessonAppVisible = value === true; syncBoard(); }
+      function mediaVisibilityChanged() {
+        if (audioPlaybackProbe) audioPlaybackProbe.tick();
+        if (remoteVideoViews) remoteVideoViews.tick();
+        if (callJoined) scheduleVideoReceive();
+      }
+      if (document.addEventListener) document.addEventListener("visibilitychange", mediaVisibilityChanged);
+      function setLessonAppVisible(value) {
+        lessonAppVisible = value === true;
+        mediaVisibilityChanged();
+        syncBoard();
+      }
 
       function syncBoard() {
         var host = document.getElementById("board");
@@ -1309,8 +1368,9 @@
         for (var i = 0; i < inbox.length; i++) {
           if (Date.now() - inbox[i].at <= 5000) window.LarnesBoard.receive(inbox[i].sender, inbox[i].payload);
         }
-        // Shared session negotiates capabilities and requests a fresh correlated snapshot on API ready.
-        syncBoard();
+        // A fast conference may already have populated the fallback grid before the SDK loaded.
+        if (callJoined || Object.keys(tileNodes).length) render();
+        else syncBoard();
       }
 
       function onEndpointMessage(from, payload) {
@@ -1476,6 +1536,7 @@
           return;
         }
         passHold = pass;
+        callRoomId = pass.mainRoom ? childRoomFocus === "main" ? undefined : childRoomFocus : "main";
         applyBoardWorkspace(pass);
         cameraProblem = null;
         updateCallDiagnostics(pass);
@@ -1637,6 +1698,13 @@
           if (!current()) return;
           var options = LarnesLessonMedia.conferenceOptions(address.customDomain);
           room = connected.initJitsiConference(address.room, options);
+          var receiverRoom = room;
+          receiverRoom.on(meet.events.conference.DATA_CHANNEL_OPENED || "conference.dataChannelOpened", function () {
+            if (current() && room === receiverRoom) applyVideoReceive(true);
+          });
+          receiverRoom.on(meet.events.conference.BRIDGE_BWE_STATS_RECEIVED || "conference.bridgeBweStatsReceived", function (bps) {
+            if (videoReceiver && current() && room === receiverRoom) videoReceiver.bandwidth(receiverRoom, bps);
+          });
           if (pass.displayName) {
             room.setDisplayName(pass.displayName);
           }
@@ -1726,6 +1794,12 @@
               if (track.isLocal()) {
                 videoMuted = person.videoMuted;
                 post(videoMuted ? "camera-off" : "camera-on");
+              } else if (remoteVideoViews && Array.from(boardVideoBindings.values()).some(function (entry) {
+                return entry.managed && entry.endpoint === id && entry.track === track;
+              })) {
+                // Jitsi may replace the native MediaStreamTrack while reusing its wrapper and tile.
+                if (!person.videoMuted) remoteVideoViews.setTrack(id, track);
+                remoteVideoViews.tick();
               }
               render();
             }
@@ -1734,7 +1808,10 @@
                 audioMuted = track.isMuted();
                 if (person) person.audioMuted = audioMuted;
                 post(audioMuted ? "mic-off" : "mic-on");
-              } else updateRemoteAudioMute(id);
+              } else {
+                updateRemoteAudioMute(id);
+                if (audioPlaybackProbe) audioPlaybackProbe.tick();
+              }
               render();
             }
           });
@@ -1846,6 +1923,7 @@
               if (restored) {
                 applyLink(restored);
               }
+              applyVideoReceive(true);
             });
           }
           room.on(meet.events.conference.CONFERENCE_JOINED, function () {
@@ -2670,6 +2748,7 @@
 
       function dropSession() {
         clearTeacherMedia("disconnected");
+        if (audioPlaybackProbe) audioPlaybackProbe.clear(leaving ? "cleanup" : "reconnect");
         cancelBootstrap();
         roomSwitchGeneration += 1;
         attempt += 1;
@@ -2832,6 +2911,13 @@
         var focus = childRoomPayload && typeof childRoomPayload.focus === "string" ? childRoomPayload.focus : "main";
         var leftSide = childRoomFocus !== "main" && focus === "main";
         childRoomFocus = focus;
+        // A breakout pass and its board snapshot can arrive in either order.
+        if (passHold && passHold.mainRoom && focus !== "main" && callRoomId !== focus) {
+          callRoomId = focus;
+          remoteAudios.forEach(function (entry) {
+            if (entry.route && entry.route.generation === attempt) entry.route.roomId = focus;
+          });
+        }
         labelChildBoard();
         childRoomGen = childRoomPayload && typeof childRoomPayload.gen === "number" ? childRoomPayload.gen : 0;
         childRoomEpoch = childRoomPayload && typeof childRoomPayload.epoch === "number" ? childRoomPayload.epoch : -1;
@@ -2871,8 +2957,9 @@
         showChildPresence();
       }
 
-      function leaveConferenceOnly() {
+      function leaveConferenceOnly(reason) {
         clearTeacherMedia("disconnected");
+        if (audioPlaybackProbe) audioPlaybackProbe.clear(reason || "route-changed");
         cancelBootstrap();
         attempt += 1;
         clearPublicationTasks();
@@ -2906,7 +2993,7 @@
         var generation = ++roomSwitchGeneration;
         holding = true;
         if (showTransition !== false) showSound();
-        var gone = room || connection ? leaveConferenceOnly() : conferenceExit;
+        var gone = room || connection ? leaveConferenceOnly(showTransition === false ? "reconnect" : "route-changed") : conferenceExit;
         if (!gone) {
           post("holding");
           return;
@@ -2926,7 +3013,7 @@
         var generation = ++roomSwitchGeneration;
         holding = false;
         hideSound();
-        var gone = room || connection ? leaveConferenceOnly() : conferenceExit || Promise.resolve();
+        var gone = room || connection ? leaveConferenceOnly(sameAddress ? "reconnect" : "route-changed") : conferenceExit || Promise.resolve();
         return gone.then(function () {
           if (leaving || generation !== roomSwitchGeneration) return;
           carryJoin = true;

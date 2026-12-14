@@ -32,24 +32,35 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
   });
-  test('parent, guest and kiosk preserve the server drawing refusal and its revision', () async {
-    const refusal = {'accepted': false, 'reason': 'drawing-locked', 'controlRevision': 8};
+  test('parent, guest and kiosk retain scene and presence refusals on 409', () async {
+    const locked = {'accepted': false, 'reason': 'drawing-locked', 'controlRevision': 8};
+    const limited = {'accepted': false, 'reason': 'rate-limit', 'retryAfterMs': 24};
+    var status = 409;
     final dio = Dio(BaseOptions(baseUrl: 'https://example.test'));
     addTearDown(() => dio.close(force: true));
     dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      final refusal = options.data['kind'] == 'scene' ? locked : limited;
       handler.reject(DioException(
         requestOptions: options,
         type: DioExceptionType.badResponse,
-        response: Response(requestOptions: options, statusCode: 409, data: refusal),
+        response: Response(requestOptions: options, statusCode: status, data: refusal),
       ));
     }));
     final client = ApiClient(dio: dio, tokenStorage: _Token());
     final guest = LessonInviteGuestApi(client, storage: _Guest());
     final kiosk = KioskLessonCallApi(ChildSessionApiClient(dio: dio));
-    const scene = {'kind': 'scene'};
-    expect(await client.parentApi.requestChildBoard(childId: 'child', body: scene), refusal);
-    expect(await guest.requestBoard(token: 'invite', body: scene), refusal);
-    expect(await kiosk.requestBoard(scene), refusal);
+    Future<void> check(String kind, Map<String, dynamic>? expected) async {
+      final body = {'kind': kind};
+      expect(await client.parentApi.requestChildBoard(childId: 'child', body: body), expected);
+      expect(await guest.requestBoard(token: 'invite', body: body), expected);
+      expect(await kiosk.requestBoard(body), expected);
+    }
+
+    await check('scene', locked);
+    await check('presence', limited);
+    await check('command', null);
+    status = 503;
+    await check('presence', null);
   });
   for (final guest in [false, true]) {
     test('${guest ? "guest" : "parent"} polling handles ETag, empty 304 and invalidation on failure', () async {

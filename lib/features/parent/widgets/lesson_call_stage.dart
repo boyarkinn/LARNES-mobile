@@ -27,6 +27,7 @@ import 'package:larnes_mobile/features/messenger/message_sound.dart';
 import 'package:larnes_mobile/features/parent/widgets/lesson_call_dock.dart';
 import 'package:larnes_mobile/l10n/l10n_extensions.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:uuid/uuid.dart';
 
 enum _LessonCallLink { none, reconnecting, lost, closed, failed }
 
@@ -183,6 +184,7 @@ class _LessonCallStageState extends State<LessonCallStage>
   LessonBoardVideoTransport? _boardVideo;
   String _boardVideoIdentity = '';
   late final String _boardLink;
+  String? _liveConnectionId;
   LessonDeviceMediaController? _desk;
   bool _pageReady = false;
   bool _deskStarting = false;
@@ -754,6 +756,7 @@ class _LessonCallStageState extends State<LessonCallStage>
         },
       'videos': board.videos,
       'link': _boardLink,
+      'liveConnectionId': _liveConnectionId,
       'epoch': board.roomEpoch,
       'focus': board.focusRoomId,
       'lessonSessionId': board.lessonSessionId,
@@ -825,6 +828,7 @@ class _LessonCallStageState extends State<LessonCallStage>
 
   Future<Map<String, dynamic>?> _boardRequest(Map<String, dynamic> body) async {
     if (widget.requestBoard != null) return widget.requestBoard!(body);
+    // Never fall through from a kiosk identity to the parent's credentials.
     if (widget.fetchBoard != null) return null;
     final auth = AuthScope.of(context), invite = widget.inviteToken;
     return invite != null
@@ -832,9 +836,26 @@ class _LessonCallStageState extends State<LessonCallStage>
         : auth.parentApi.requestChildBoard(childId: widget.childId, body: body);
   }
 
+  Future<void> _observeBoardTransport(Map<String, dynamic> value) async {
+    try {
+      await _web?.evaluateJavascript(
+        source: 'window.LarnesBoard?.observeTransport?.(${jsonEncode(value)})',
+      );
+    } catch (_) {
+      // Transport observations are optional, including during WebView disposal.
+    }
+  }
+
   void _ensureBoardLive() {
     final board = _board;
-    if (!mounted || _ended || !_pageReady || board == null) return;
+    final connection = _liveConnectionId;
+    if (!mounted ||
+        _ended ||
+        !_pageReady ||
+        board == null ||
+        connection == null) {
+      return;
+    }
     final identity =
         '${widget.childId}:${board.lessonSessionId}:${board.focusRoomId}:${board.roomEpoch}:${board.sceneGeneration}:$_pageGen';
     if (identity == _boardLiveIdentity) return;
@@ -842,7 +863,17 @@ class _LessonCallStageState extends State<LessonCallStage>
     _boardLiveIdentity = identity;
     late final LessonBoardLiveTransport transport;
     transport = LessonBoardLiveTransport(
-      connectionId: _boardLink,
+      connectionId: connection,
+      observe: (event) {
+        if (!mounted || connection != _liveConnectionId) return;
+        unawaited(
+          _observeBoardTransport({
+            ...event,
+            'lessonSessionId': board.lessonSessionId,
+            'roomId': board.focusRoomId,
+          }),
+        );
+      },
       apiBase: Uri.parse(AppConfig.apiBaseUrl),
       isCurrent: () =>
           mounted &&
@@ -970,6 +1001,8 @@ class _LessonCallStageState extends State<LessonCallStage>
     _awaitingPage = true;
     _invalidateBoardCache();
     _pageGen += 1;
+    // Keep the durable writer link stable. Presence belongs to this page.
+    _liveConnectionId = const Uuid().v4();
     _closeBoardVideo();
     web.loadData(
       data: html,
@@ -1624,26 +1657,12 @@ class _LessonCallStageState extends State<LessonCallStage>
       return {'accepted': false};
     if (body['kind'] == 'ready') body['link'] = _boardLink;
     if (body['kind'] == 'personal') body['writer'] = _boardLink;
-    final injected = widget.requestBoard;
-    final unavailable = {
-      'accepted': false,
-      if (body['kind'] == 'abacus') 'reason': 'unavailable',
-    };
-    if (injected != null) return await injected(body) ?? unavailable;
-    // Never fall through from a kiosk identity to the parent's credentials.
-    if (widget.fetchBoard != null) return {'accepted': false};
-    final invite = widget.inviteToken;
-    final auth = AuthScope.of(context);
-    final result = invite != null
-        ? await auth.lessonInviteGuestApi.requestBoard(
-            token: invite,
-            body: body,
-          )
-        : await auth.parentApi.requestChildBoard(
-            childId: widget.childId,
-            body: body,
-          );
-    return result ?? unavailable;
+    return await _boardRequest(body) ??
+        {
+          'accepted': false,
+          if (body['kind'] == 'abacus' || body['kind'] == 'presence')
+            'reason': 'unavailable',
+        };
   }
 
   Future<Map<String, dynamic>> _lessonMessenger(List<dynamic> args) async {

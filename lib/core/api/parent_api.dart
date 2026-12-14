@@ -365,7 +365,7 @@ class ParentApi {
       final response = await _client.dio.post('/api/mobile/parent/children/$childId/live-lesson/board', data: body);
       return _asJsonMap(response.data);
     } on DioException catch (error) {
-      if ((body['kind'] == 'abacus' || body['kind'] == 'scene') &&
+      if (const {'abacus', 'scene', 'presence'}.contains(body['kind']) &&
           error.response?.statusCode == 409) {
         return _asJsonMap(error.response?.data);
       }

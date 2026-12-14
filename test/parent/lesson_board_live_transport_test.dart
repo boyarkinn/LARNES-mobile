@@ -88,6 +88,7 @@ void main() {
         });
       });
       final states = <bool>[];
+      final events = <Map<String, dynamic>>[];
       final transport = LessonBoardLiveTransport(
         apiBase: Uri.parse('http://127.0.0.1:${server.port}'),
         isCurrent: () => true,
@@ -98,6 +99,7 @@ void main() {
         },
         receive: (frame) async => frame['kind'] == 'state' ? 'snapshot' : 'ok',
         changed: states.add,
+        observe: events.add,
       );
       Future<void> until(bool Function() done) async {
         final deadline = DateTime.now().add(const Duration(seconds: 4));
@@ -111,17 +113,34 @@ void main() {
         transport.start();
         await until(() => transport.active);
         expect(peers.length, 1);
+        expect(events.map((e) => e['action']), ['ticket', 'opened', 'ready']);
+        expect(events.first['ticketMs'], greaterThanOrEqualTo(0));
+        expect(events.first.containsKey('reason'), isFalse);
         expect(
           await transport.sendSamples([
             {'kind': 'cursor', 'pointer': null},
           ]),
           true,
         );
-        await peers.first.close();
+        await peers.first.close(4001, 'lease-expired');
         await until(() => !transport.active);
+        expect(events.last, {
+          'connectionId': transport.connectionId,
+          'action': 'close',
+          'reason': 'lease-expired',
+          'closeCode': 4001,
+          'fallback': true,
+        });
         transport.wake();
         await until(() => transport.active && peers.length == 2);
         expect(states, [true, false, true]);
+        expect(events.where((e) => e['action'] == 'ready'), hasLength(2));
+        await peers.last.close(4002, 'arbitrary text from the server');
+        await until(() => !transport.active);
+        expect(events.last['closeCode'], 4002);
+        expect(events.last['reason'], 'unknown');
+        expect(jsonEncode(events), isNot(contains('arbitrary text')));
+        expect(jsonEncode(events), isNot(contains('synthetic-ticket')));
         expect(
           hellos,
           List.filled(2, ['cursor', 'stroke', 'transform', 'state-v2']),
@@ -139,6 +158,7 @@ void main() {
     'one native socket activates after baseline, pauses polling and fences disposal',
     () async {
       final socket = Socket(), states = <bool>[], frames = <String>[];
+      final events = <Map<String, dynamic>>[];
       var ticketCalls = 0;
       final transport = LessonBoardLiveTransport(
         apiBase: Uri.parse('http://127.0.0.1'),
@@ -177,6 +197,7 @@ void main() {
           return frame['kind'] == 'state' ? 'snapshot' : 'ok';
         },
         changed: states.add,
+        observe: events.add,
       );
       transport.start();
       await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -211,6 +232,9 @@ void main() {
           'scope': scope,
         }),
       );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(events.last['action'], 'opened');
+      expect(transport.active, isFalse);
       socket.controller.add(
         jsonEncode({
           'type': 'lesson-board-live',
@@ -232,11 +256,15 @@ void main() {
       expect(transport.active, false);
       expect(socket.closed, true);
       expect(states.last, false);
+      expect(events.last['reason'], 'tab-hidden');
+      expect(events.last['fallback'], false);
       transport.stop();
+      expect(events.where((e) => e['action'] == 'close'), hasLength(1));
     },
   );
   test('a ticket completing after stop cannot open a socket', () async {
     final grant = Completer<Map<String, dynamic>?>();
+    final events = <Map<String, dynamic>>[];
     var connections = 0;
     final transport = LessonBoardLiveTransport(
       apiBase: Uri.parse('http://127.0.0.1'),
@@ -248,6 +276,7 @@ void main() {
       },
       receive: (_) async => 'ok',
       changed: (_) {},
+      observe: events.add,
     );
     transport.start();
     transport.stop();
@@ -258,5 +287,97 @@ void main() {
     });
     await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(connections, 0);
+    expect(events.single, {
+      'connectionId': transport.connectionId,
+      'action': 'close',
+      'reason': 'cleanup',
+      'fallback': false,
+    });
   });
+
+  test('ticket timeout before a socket is active is not a fallback', () {
+    fakeAsync((clock) {
+      final events = <Map<String, dynamic>>[];
+      final transport = LessonBoardLiveTransport(
+        apiBase: Uri.parse('http://127.0.0.1'),
+        isCurrent: () => true,
+        ticket: (_) => Completer<Map<String, dynamic>?>().future,
+        receive: (_) async => 'ok',
+        changed: (_) {},
+        observe: events.add,
+      );
+      transport.start();
+      clock.elapse(const Duration(seconds: 3));
+      expect(events.map((e) => e['action']), ['ticket', 'close']);
+      expect(events.first['reason'], 'timeout');
+      expect(events.last['fallback'], false);
+      transport.stop();
+    });
+  });
+
+  test(
+    'sample renewals, report failed renewal and only the first snapshot',
+    () {
+      fakeAsync((clock) {
+        final socket = Socket();
+        final events = <Map<String, dynamic>>[];
+        var tickets = 0;
+        final transport = LessonBoardLiveTransport(
+          apiBase: Uri.parse('http://127.0.0.1'),
+          isCurrent: () => true,
+          ticket: (_) async {
+            if (++tickets == 4) {
+              return {'accepted': false, 'reason': 'untrusted reason'};
+            }
+            return {'accepted': true, 'ticket': 'synthetic', 'scope': scope};
+          },
+          connect: (_) async => socket,
+          receive: (frame) async =>
+              frame['kind'] == 'state' ? 'snapshot' : 'ok',
+          changed: (_) {},
+          observe: (event) {
+            events.add(event);
+            if (event['action'] == 'opened') {
+              throw StateError('WebView unavailable');
+            }
+          },
+        );
+        transport.start();
+        clock.flushMicrotasks();
+        for (var i = 0; i < 3; i++) {
+          for (final kind in ['ready', 'state']) {
+            socket.controller.add(
+              jsonEncode({
+                'type': 'lesson-board-live',
+                'version': 1,
+                'kind': kind,
+                'connectionId': transport.connectionId,
+                'leaseId': 'lease-one',
+                'scope': scope,
+              }),
+            );
+          }
+          clock.flushMicrotasks();
+          expect(transport.active, isTrue);
+          clock.elapse(const Duration(milliseconds: 2500));
+        }
+        expect(tickets, 4);
+        expect(events.map((e) => e['action']), [
+          'ticket',
+          'opened',
+          'ready',
+          'renew',
+          'renew',
+          'close',
+        ]);
+        expect(events[3].containsKey('reason'), isFalse);
+        expect(events[4]['reason'], 'unknown');
+        expect(events[4]['ticketMs'], isA<int>());
+        expect(events.last['fallback'], true);
+        expect(transport.active, false);
+        expect(jsonEncode(events), isNot(contains('untrusted')));
+        transport.stop();
+      });
+    },
+  );
 }

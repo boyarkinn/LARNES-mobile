@@ -110,7 +110,8 @@ class _MediaHarness {
   };
   int passes = 0, boards = 0;
   final boardRequests = <Map<String, dynamic>>[];
-  Map<String, dynamic>? boardAck;
+  final liveTickets = <Map<String, dynamic>>[];
+  Map<String, dynamic>? boardAck = {'accepted': true, 'revision': 7};
   String? boardLink;
   String focusRoomId = 'main';
   int roomEpoch = 0;
@@ -217,8 +218,12 @@ class _MediaHarness {
                 });
               },
               requestBoard: (body) async {
+                if (body['kind'] == 'live-ticket') {
+                  liveTickets.add(body);
+                  return {'accepted': false, 'reason': 'unavailable'};
+                }
                 boardRequests.add(body);
-                return boardAck ?? {'accepted': true, 'revision': 7};
+                return boardAck;
               },
             ),
           ),
@@ -402,13 +407,102 @@ void main() {
     await f.emit(tester, 'endpoint', 'old-endpoint');
     await f.emit(tester, 'endpoint', 'new-endpoint');
     expect(claimed, ['old-endpoint', 'new-endpoint']);
-    expect(f.platform.controller.scripts.any((s) => s.startsWith('setTeachers(') && s.contains('observer-new')), true);
+    expect(f.platform.controller.scripts.any((s) => s.contains(';setTeachers(') && s.contains('observer-new')), true);
     old.complete(const LessonCallTeachers(ids: ['teacher'], primary: 'teacher',
       observers: ['observer-old'], mediaControllers: ['teacher', 'observer-old']));
     await tester.pumpAndSettle();
-    expect(f.platform.controller.scripts.any((s) => s.startsWith('setTeachers(') && s.contains('observer-old')), false);
+    expect(f.platform.controller.scripts.any((s) => s.contains(';setTeachers(') && s.contains('observer-old')), false);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'one live UUID per page follows the room without changing the writer link',
+    (tester) async {
+      final f = _MediaHarness();
+      await f.pump(tester);
+      const event = 'window.LarnesBoard?.observeTransport?.(';
+      Map<String, dynamic> lastPayload(String prefix) {
+        final script = f.platform.controller.scripts.lastWhere(
+          (s) => s.startsWith(prefix),
+        );
+        return jsonDecode(script.substring(prefix.length, script.length - 1))
+            as Map<String, dynamic>;
+      }
+
+      final connection = f.liveTickets.single['connectionId'];
+      final link = f.boardLink;
+      expect(link, isNotEmpty);
+      expect(connection, isNot(link));
+      expect(
+        connection,
+        matches(
+          RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+          ),
+        ),
+      );
+      void checkRoom(String roomId) {
+        final context = lastPayload('setChildRoom(');
+        expect(context['link'], link);
+        expect(context['liveConnectionId'], connection);
+        expect(f.liveTickets.last['link'], link);
+        expect(f.liveTickets.last['connectionId'], connection);
+        expect(f.liveTickets.last['roomId'], roomId);
+        expect(lastPayload(event), {
+          'lessonSessionId': 'lesson-1',
+          'roomId': roomId,
+          'connectionId': connection,
+          'action': 'ticket',
+          'reason': 'unavailable',
+          'ticketMs': greaterThanOrEqualTo(0),
+        });
+      }
+
+      checkRoom('main');
+      f.focusRoomId = 'room-2';
+      f.roomEpoch++;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(f.boardLink, link);
+      checkRoom('room-2');
+      await tester.pumpWidget(const SizedBox());
+      final another = _MediaHarness();
+      await another.pump(tester);
+      expect(another.liveTickets.single['connectionId'], isNot(connection));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'presence bridge keeps server retry delay and distinguishes missing responses',
+    (tester) async {
+      final f = _MediaHarness();
+      await f.pump(tester);
+      final request = f.platform.controller.handlers['boardExercise']!;
+      final context = f.platform.controller.scripts.lastWhere(
+        (s) => s.startsWith('setChildRoom('),
+      );
+      final room = jsonDecode(
+        context.substring('setChildRoom('.length, context.length - 1),
+      );
+      final body = {
+        'kind': 'presence',
+        'connectionId': room['liveConnectionId'],
+        'roomId': room['focus'],
+        'roomEpoch': room['epoch'],
+        'sequence': 1,
+      };
+      final args = [
+        {'gen': room['gen'], 'roomId': room['focus'], 'body': body},
+      ];
+      f.boardAck = {'accepted': false, 'reason': 'rate-limit', 'retryAfterMs': 24};
+      expect(await request(args), f.boardAck);
+      expect(f.boardRequests.single, body);
+      f.boardAck = null;
+      expect(await request(args), {'accepted': false, 'reason': 'unavailable'});
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('scene writes preserve their token and full durable receipt without a call; stale room writes are rejected', (tester) async {
     final token = {'clientId': '29292929-2929-4292-8292-292929292929', 'sequence': 3, 'generation': 0};
@@ -422,11 +516,11 @@ void main() {
     expect(await request([{'gen': gen, 'roomId': 'main', 'body': body}]), f.boardAck);
     expect(f.boardRequests.single, body);
     expect(f.passes, 0);
-    expect(await request([{'gen': gen, 'roomId': 'main', 'body': {...body, 'roomEpoch': 1}}]), {'accepted': false});
+    expect(await request([{'gen': gen, 'roomId': 'main', 'body': {...body, 'roomEpoch': 1}}]), {'accepted': false, 'reason': 'wrong-room'});
     expect(f.boardRequests.length, 1);
     f.focusRoomId = 'room-2';
     await tester.pump(const Duration(seconds: 1)); await tester.pumpAndSettle();
-    expect(await request([{'gen': gen, 'roomId': 'main', 'body': body}]), {'accepted': false});
+    expect(await request([{'gen': gen, 'roomId': 'main', 'body': body}]), {'accepted': false, 'reason': 'wrong-room'});
     expect(f.boardRequests.length, 1);
     await tester.pumpWidget(const SizedBox());
   });

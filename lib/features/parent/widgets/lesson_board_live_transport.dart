@@ -24,6 +24,38 @@ abstract class LessonLiveSocket {
 class _NativeSocket implements LessonLiveSocket {
   _NativeSocket(this.socket);
   final WebSocket socket;
+  // Match the board protocol. Never send a peer's arbitrary close text.
+  static const _reasons = {
+    'lease-expired',
+    'scope-changed',
+    'resync-overflow',
+    'rate-limit',
+    'resync-rate',
+    'send-failed',
+    'invalid-frame',
+    'capacity',
+    'state-v2-required',
+    'stale-lease',
+    'wrong-scope',
+    'feature-not-ready',
+    'stroke-forbidden-or-gap',
+    'transform-forbidden-or-gap',
+    'owner-lost',
+    'drawing-revoked',
+    'projection-failed',
+    'server-stopping',
+    'forbidden',
+    'superseded',
+    'admission-required',
+    'hello-too-large',
+    'hello-required',
+  };
+  String? get closeReason {
+    if (_reasons.contains(socket.closeReason)) return socket.closeReason;
+    if (socket.closeCode == null) return null;
+    return socket.closeCode == 1006 ? 'network' : 'unknown';
+  }
+
   @override
   Stream<dynamic> get messages => socket;
   @override
@@ -43,6 +75,7 @@ class LessonBoardLiveTransport {
     required this.changed,
     required this.isCurrent,
     this.connect,
+    this.observe,
     String? connectionId,
   }) : connectionId = connectionId ?? const Uuid().v4();
   final Uri apiBase;
@@ -51,6 +84,8 @@ class LessonBoardLiveTransport {
   final void Function(bool active) changed;
   final bool Function() isCurrent;
   final Future<LessonLiveSocket> Function(Uri uri)? connect;
+  final void Function(Map<String, dynamic> event)? observe;
+  final _lastRenewObservation = Stopwatch();
   final String connectionId;
   LessonLiveSocket? _socket;
   StreamSubscription<dynamic>? _subscription;
@@ -74,12 +109,93 @@ class LessonBoardLiveTransport {
   bool get active => _active;
   int get generation => _generation;
   bool get _current => !_closed && _awake && isCurrent();
+
+  void _observe(
+    String action, {
+    int? ticketMs,
+    String? reason,
+    int? closeCode,
+    bool? fallback,
+  }) {
+    try {
+      observe?.call({
+        'connectionId': connectionId,
+        'action': action,
+        'ticketMs': ?ticketMs,
+        'reason': ?reason,
+        if (closeCode != null && closeCode >= 0 && closeCode <= 4999)
+          'closeCode': closeCode,
+        'fallback': ?fallback,
+      });
+    } catch (_) {
+      // The WebView can go away while the transport is still shutting down.
+    }
+  }
+
+  String? _ticketFailure(Map<String, dynamic>? grant, {required bool renew}) {
+    if (grant == null) return 'unavailable';
+    if (grant['accepted'] != true) {
+      const reasons = {
+        'invalid',
+        'unavailable',
+        'wrong-room',
+        'capacity',
+        'wrong-scope',
+        'forbidden',
+        'rate-limit',
+      };
+      return reasons.contains(grant['reason'])
+          ? grant['reason'] as String
+          : 'unknown';
+    }
+    if (grant['scope'] is! Map || grant['ticket'] is! String) return 'invalid';
+    if (renew && jsonEncode(grant['scope']) != jsonEncode(_scope)) {
+      return 'wrong-scope';
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> _requestTicket({required bool renew}) async {
+    final gen = _generation;
+    final elapsed = Stopwatch()..start();
+    String? reason;
+    try {
+      final grant = await ticket(
+        connectionId,
+      ).timeout(const Duration(seconds: 3));
+      reason = _ticketFailure(grant, renew: renew);
+      return grant;
+    } on TimeoutException {
+      reason = 'timeout';
+      rethrow;
+    } catch (_) {
+      reason = 'network';
+      rethrow;
+    } finally {
+      final ms = elapsed.elapsedMilliseconds;
+      if (_current && gen == _generation) {
+        // The lease renews every 2.5 seconds. Sample routine successes only.
+        if (!renew ||
+            reason != null ||
+            !_lastRenewObservation.isRunning ||
+            _lastRenewObservation.elapsed.inSeconds >= (ms >= 1000 ? 10 : 60)) {
+          _observe(renew ? 'renew' : 'ticket', ticketMs: ms, reason: reason);
+          if (renew && reason == null) {
+            _lastRenewObservation
+              ..reset()
+              ..start();
+          }
+        }
+      }
+    }
+  }
+
   void start() {
     if (_heartbeat != null) return;
     _heartbeat = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (!_current || _socket == null) return;
       if (DateTime.now().difference(_heard) > const Duration(seconds: 7)) {
-        reconnect();
+        _reconnect(_active ? 'idle-timeout' : 'handshake-timeout');
         return;
       }
       if (_active &&
@@ -104,9 +220,7 @@ class LessonBoardLiveTransport {
     _opening = true;
     final gen = _generation;
     try {
-      final grant = await ticket(
-        connectionId,
-      ).timeout(const Duration(seconds: 3));
+      final grant = await _requestTicket(renew: false);
       if (!_current || gen != _generation) return;
       if (grant?['accepted'] != true) {
         _opening = false;
@@ -138,16 +252,29 @@ class LessonBoardLiveTransport {
         return;
       }
       _socket = socket;
+      _observe('opened');
       _heard = DateTime.now();
       _sequence = 0;
       _subscription = socket.messages.listen(
         _incoming,
-        onError: (_) => reconnect(),
-        onDone: reconnect,
+        onError: (_) {
+          if (gen == _generation) _reconnect('network');
+        },
+        onDone: () {
+          if (gen == _generation) _reconnect('network');
+        },
       );
       await _hello(grant);
-    } catch (_) {
-      if (gen == _generation) reconnect();
+    } catch (error) {
+      if (gen == _generation) {
+        _reconnect(
+          error is TimeoutException
+              ? 'timeout'
+              : error is StateError
+              ? 'invalid'
+              : 'network',
+        );
+      }
     } finally {
       if (gen == _generation) _opening = false;
     }
@@ -165,7 +292,7 @@ class LessonBoardLiveTransport {
         }),
         size = utf8.encode(text).length;
     if (size > 32768 || _outgoing + size > 131072) {
-      reconnect();
+      _reconnect('capacity');
       return Future.value(false);
     }
     _outgoing += size;
@@ -180,7 +307,7 @@ class LessonBoardLiveTransport {
         result.complete(true);
       } catch (_) {
         result.complete(false);
-        if (gen == _generation) reconnect();
+        if (gen == _generation) _reconnect('send-failed');
       } finally {
         if (gen == _generation) _outgoing -= size;
       }
@@ -219,35 +346,38 @@ class LessonBoardLiveTransport {
   Future<void> _refresh() async {
     final gen = _generation;
     try {
-      final grant = await ticket(
-        connectionId,
-      ).timeout(const Duration(seconds: 3));
+      final grant = await _requestTicket(renew: true);
       if (!_current || gen != _generation) return;
       if (grant?['accepted'] != true ||
           jsonEncode(grant?['scope']) != jsonEncode(_scope)) {
-        reconnect();
+        _reconnect(_ticketFailure(grant, renew: true) ?? 'wrong-scope');
         return;
       }
       await _hello(grant!);
-    } catch (_) {
-      if (gen == _generation) reconnect();
+    } catch (error) {
+      if (gen == _generation) {
+        _reconnect(error is TimeoutException ? 'timeout' : 'network');
+      }
     }
   }
 
   void _incoming(dynamic text) {
     if (!_current || text is! String || text.length > 2097152) {
-      reconnect();
+      _reconnect('invalid-frame');
       return;
     }
     try {
       final size = utf8.encode(text).length;
-      if (_pending + size > 2097152) throw StateError('live_queue');
+      if (_pending + size > 2097152) {
+        _reconnect('resync-overflow');
+        return;
+      }
       final value = Map<String, dynamic>.from(jsonDecode(text) as Map);
       _pending += size;
       _frames.add((value, size));
       unawaited(_drain());
     } catch (_) {
-      reconnect();
+      _reconnect('invalid-frame');
     }
   }
 
@@ -266,8 +396,10 @@ class LessonBoardLiveTransport {
           if (frame['connectionId'] != connectionId ||
               frame['leaseId'] is! String ||
               jsonEncode(frame['scope']) != jsonEncode(_scope) ||
-              _lease.isNotEmpty && frame['leaseId'] != _lease)
-            throw StateError('live_scope');
+              _lease.isNotEmpty && frame['leaseId'] != _lease) {
+            _reconnect('wrong-scope');
+            return;
+          }
           _lease = frame['leaseId'] as String;
           _renew?.cancel();
           _renew = Timer(
@@ -277,15 +409,23 @@ class LessonBoardLiveTransport {
         }
         final result = await receive(frame);
         if (!_current || gen != _generation) return;
-        if (result == 'resync' || frame['kind'] == 'resync-required')
-          throw StateError('live_resync');
+        if (result == 'resync' || frame['kind'] == 'resync-required') {
+          _reconnect(switch (frame['reason']) {
+            'scope' => 'scope-changed',
+            'overflow' => 'resync-overflow',
+            'owner-lost' => 'owner-lost',
+            _ => 'reconnect',
+          });
+          return;
+        }
         if (result == 'snapshot') {
           _failures = 0;
+          if (!_active) _observe('ready');
           _setActive(true);
         }
       }
     } catch (_) {
-      if (gen == _generation) reconnect();
+      if (gen == _generation) _reconnect('invalid-frame');
     } finally {
       _draining = false;
       if (_current && _frames.isNotEmpty) unawaited(_drain());
@@ -317,19 +457,30 @@ class LessonBoardLiveTransport {
     });
   }
 
-  void reconnect() {
-    _disconnect();
+  void reconnect() => _reconnect('resync-overflow');
+
+  void _reconnect(String reason) {
+    _disconnect(reason);
     if (_current) _schedule(1 << (_failures++).clamp(0, 5));
   }
 
-  void _disconnect() {
+  void _disconnect(String reason) {
+    final old = _socket;
+    if (old != null || _opening) {
+      final native = old is _NativeSocket ? old : null;
+      _observe(
+        'close',
+        reason: reason == 'network' ? native?.closeReason ?? reason : reason,
+        closeCode: native?.socket.closeCode,
+        fallback: _active && _current,
+      );
+    }
     _generation++;
     _opening = false;
     _renew?.cancel();
     _renew = null;
     _subscription?.cancel();
     _subscription = null;
-    final old = _socket;
     _socket = null;
     if (old != null) unawaited(old.close());
     _lease = '';
@@ -347,7 +498,7 @@ class LessonBoardLiveTransport {
     _awake = false;
     _retry?.cancel();
     _retry = null;
-    _disconnect();
+    _disconnect('tab-hidden');
   }
 
   void wake() {
@@ -362,6 +513,6 @@ class LessonBoardLiveTransport {
     _heartbeat = null;
     _retry?.cancel();
     _retry = null;
-    _disconnect();
+    _disconnect('cleanup');
   }
 }

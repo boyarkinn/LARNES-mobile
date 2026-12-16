@@ -1,7 +1,9 @@
+import '../config/release_domains.dart';
+
 /// Keep public poll credentials in the fragment, just as in the browser.
 bool isLarnesWebLink(Uri uri) =>
     uri.scheme == 'https' &&
-    uri.host == 'larnes.ru' &&
+    ReleaseDomains.linkHosts.contains(uri.host) &&
     uri.port == 443 &&
     uri.userInfo.isEmpty;
 
@@ -13,9 +15,22 @@ String? mapAvailabilityUriToAppPath(Uri uri) {
   if (match == null) return null;
   return Uri(
     path: '/availability',
-    queryParameters: {if (match.group(1) != null) 'locale': match.group(1)!},
+    queryParameters: {
+      if (match.group(1) != null) 'locale': match.group(1)!,
+      if (ReleaseDomains.pollHosts.contains(uri.host)) 'site': uri.host,
+    },
     fragment: uri.fragment,
   ).toString();
+}
+
+// The internal route may be forged. Only an explicitly served poll site
+// may receive a scoped session. A redirect-only App Link never qualifies.
+Uri availabilityOrigin(Uri route, String fallback) {
+  final host = route.queryParameters['site'];
+  if (host != null && ReleaseDomains.pollHosts.contains(host)) {
+    return Uri.https(host, '');
+  }
+  return Uri.parse(fallback);
 }
 
 Uri availabilityWebUri(

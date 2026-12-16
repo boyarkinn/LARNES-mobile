@@ -1071,7 +1071,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get parentTrainersWebOnlyMessage =>
-      'Этот тренажёр пока доступен только в браузере на larnes.ru.';
+      'Этот тренажёр пока доступен только в браузере. Откройте сайт LARNES.';
 
   @override
   String get parentTrainersPlayNext => 'Далее';
@@ -1425,7 +1425,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get adminTrainerPlayWebOnlyMessage =>
-      'Этот тренажёр пока только в web. Запуск и проверка play — на larnes.ru в разделе «Тренажёры».';
+      'Откройте раздел «Тренажёры» на сайте LARNES, чтобы запустить и проверить этот тренажёр.';
 
   @override
   String get adminTrainerPlayExit => 'Назад';

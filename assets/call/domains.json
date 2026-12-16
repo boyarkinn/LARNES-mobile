@@ -1,0 +1,10 @@
+{
+  "revision": "6136bcdbe620f69cfb8e2ccaad652b17d8c530190178426f9ad0a7a7ae83dfbd",
+  "publicSite": "https://larnes.ru",
+  "mobileApi": "https://larnes.ru",
+  "audio": "https://audio.larnes.ru",
+  "legacyAudio": [],
+  "linkHosts": [
+    "larnes.ru"
+  ]
+}

@@ -1,7 +1,13 @@
+import 'release_domains.dart';
+
 class AppConfig {
   const AppConfig._();
 
-  static const prodApiBaseUrl = 'https://larnes.ru';
+  static const prodApiBaseUrl = ReleaseDomains.mobileApi;
+  static const publicBaseUrl = String.fromEnvironment(
+    'PUBLIC_SITE_URL',
+    defaultValue: ReleaseDomains.publicSite,
+  );
 
   /// Override at run time: `--dart-define=API_BASE_URL=...`
   ///

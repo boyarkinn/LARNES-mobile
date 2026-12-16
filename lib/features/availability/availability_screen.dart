@@ -73,7 +73,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
       final accountId = _auth!.user?.id;
       final token = await TokenStorage().readToken();
       if (!mounted || revision != _revision) return;
-      final origin = Uri.parse(AppConfig.apiBaseUrl);
+      final origin = availabilityOrigin(widget.route, AppConfig.publicBaseUrl);
       final session = AvailabilityWebSession(origin: origin);
       _session = session;
       await session.prepare(userId: accountId, token: token);
@@ -88,7 +88,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
       _accountId = accountId;
       final url = availabilityWebUri(
         widget.route,
-        baseUrl: AppConfig.apiBaseUrl,
+        baseUrl: origin.toString(),
         locale: Localizations.localeOf(context).languageCode,
       );
       setState(() {
@@ -154,7 +154,10 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
   ) async {
     final uri = action.request.url;
     if (uri == null) return NavigationActionPolicy.CANCEL;
-    if (isAvailabilityWebUri(uri, Uri.parse(AppConfig.apiBaseUrl))) {
+    if (isAvailabilityWebUri(
+      uri,
+      availabilityOrigin(widget.route, AppConfig.publicBaseUrl),
+    )) {
       return NavigationActionPolicy.ALLOW;
     }
     if (action.isForMainFrame == true && uri.scheme == 'https') {
@@ -233,7 +236,10 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                                   current == null ||
                                   !isAvailabilityWebUri(
                                     current,
-                                    Uri.parse(AppConfig.apiBaseUrl),
+                                    availabilityOrigin(
+                                      widget.route,
+                                      AppConfig.publicBaseUrl,
+                                    ),
                                   ) ||
                                   arguments.length != 1 ||
                                   arguments.first is! Map) {

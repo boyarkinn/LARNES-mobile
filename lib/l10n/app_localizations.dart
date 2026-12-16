@@ -2045,7 +2045,7 @@ abstract class AppLocalizations {
   /// No description provided for @parentTrainersWebOnlyMessage.
   ///
   /// In en, this message translates to:
-  /// **'This trainer is web-only for now. Open it in the browser on larnes.ru.'**
+  /// **'This trainer is web-only for now. Open LARNES in a browser.'**
   String get parentTrainersWebOnlyMessage;
 
   /// No description provided for @parentTrainersPlayNext.
@@ -2717,7 +2717,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminTrainerPlayWebOnlyMessage.
   ///
   /// In en, this message translates to:
-  /// **'This trainer is web-only for now. Run and test play at larnes.ru under Trainers.'**
+  /// **'This trainer is web-only for now. Open Trainers in the LARNES web app to try it.'**
   String get adminTrainerPlayWebOnlyMessage;
 
   /// No description provided for @adminTrainerPlayExit.

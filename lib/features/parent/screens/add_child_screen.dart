@@ -248,7 +248,7 @@ class _AddChildScreenState extends State<AddChildScreen> {
               style: TextButton.styleFrom(foregroundColor: ParentColors.shell),
               onPressed: _config?.childConsentPath.isNotEmpty == true
                   ? () {
-                      final base = AppConfig.apiBaseUrl.replaceFirst(RegExp(r'/$'), '');
+                      final base = AppConfig.publicBaseUrl.replaceFirst(RegExp(r'/$'), '');
                       SharePlus.instance.share(
                         ShareParams(text: '$base${_config!.childConsentPath}'),
                       );

@@ -4,7 +4,9 @@
 <dict>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<!-- domains:begin -->
 		<string>applinks:larnes.ru</string>
+		<!-- domains:end -->
 	</array>
 </dict>
 </plist>

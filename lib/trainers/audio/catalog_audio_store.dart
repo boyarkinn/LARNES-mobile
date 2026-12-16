@@ -6,11 +6,12 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:larnes_mobile/core/config/app_config.dart';
+import 'package:larnes_mobile/core/config/release_domains.dart';
 import 'package:larnes_mobile/trainers/audio/exercise_audio_manifest.dart';
 import 'package:larnes_mobile/trainers/audio/spoken_cues.dart';
 import 'package:larnes_mobile/trainers/audio/background_music.dart';
 
-const catalogAudioPublicBase = 'https://audio.larnes.ru';
+const catalogAudioPublicBase = ReleaseDomains.audio;
 const catalogAudioTimeout = Duration(seconds: 10);
 const catalogAudioMaxBytes = 48 * 1024 * 1024;
 const catalogAudioMaxRecordingBytes = 64 * 1024 * 1024;
@@ -197,7 +198,11 @@ bool isCatalogClipUrl(
 }) {
   final base = publicBase.replaceAll(RegExp(r'/+$'), '');
   return RegExp(r'^[a-f0-9]{64}$').hasMatch(sha256) &&
-      url == '$base/v1/$sha256.mp3';
+      (url == '$base/v1/$sha256.mp3' ||
+          (base == catalogAudioPublicBase &&
+              ReleaseDomains.legacyAudio.any(
+                (prior) => url == '$prior/v1/$sha256.mp3',
+              )));
 }
 
 class _IndexEntry {

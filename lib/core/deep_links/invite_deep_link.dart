@@ -4,20 +4,24 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'availability_link.dart';
 
-/// Maps https://larnes.ru/{locale}/invite/... → in-app /invite/... path.
+/// Maps a trusted /{locale}/invite/... → in-app /invite/... path.
 String? mapInviteUriToAppPath(Uri uri) {
+  if (!isLarnesWebLink(uri)) return null;
   final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
   if (segments.isEmpty) {
     return null;
   }
 
-  var inviteIndex = segments.indexOf('invite');
-  if (inviteIndex < 0) {
+  final inviteIndex = segments.indexOf('invite');
+  if (inviteIndex < 0 ||
+      inviteIndex > 1 ||
+      (inviteIndex == 1 &&
+          !const ['ru', 'en', 'ar'].contains(segments.first))) {
     return null;
   }
 
   final inviteParts = segments.sublist(inviteIndex);
-  if (inviteParts.length < 2) {
+  if (inviteParts.length != 2) {
     return null;
   }
 

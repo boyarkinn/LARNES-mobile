@@ -33,14 +33,32 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <!-- domains:begin -->
-                <data android:scheme="https" android:host="larnes.ru" android:pathPrefix="/invite"/>
-                <data android:scheme="https" android:host="larnes.ru" android:pathPrefix="/ru/invite"/>
-                <data android:scheme="https" android:host="larnes.ru" android:pathPrefix="/en/invite"/>
-                <data android:scheme="https" android:host="larnes.ru" android:pathPrefix="/ar/invite"/>
-                <data android:scheme="https" android:host="larnes.ru" android:path="/availability"/>
-                <data android:scheme="https" android:host="larnes.ru" android:path="/ru/availability"/>
-                <data android:scheme="https" android:host="larnes.ru" android:path="/en/availability"/>
-                <data android:scheme="https" android:host="larnes.ru" android:path="/ar/availability"/>
+                <data android:scheme="https" android:host="larnes.com"/>
+                <data android:scheme="https" android:host="larnes.ru"/>
+                <data android:path="/availability"/>
+                <data android:path="/invite/family-adult-claim"/>
+                <data android:path="/invite/preaccount-claim"/>
+                <data android:path="/invite/family-guardian"/>
+                <data android:path="/invite/family-join-request"/>
+                <data android:path="/invite/lesson"/>
+                <data android:path="/ru/availability"/>
+                <data android:path="/ru/invite/family-adult-claim"/>
+                <data android:path="/ru/invite/preaccount-claim"/>
+                <data android:path="/ru/invite/family-guardian"/>
+                <data android:path="/ru/invite/family-join-request"/>
+                <data android:path="/ru/invite/lesson"/>
+                <data android:path="/en/availability"/>
+                <data android:path="/en/invite/family-adult-claim"/>
+                <data android:path="/en/invite/preaccount-claim"/>
+                <data android:path="/en/invite/family-guardian"/>
+                <data android:path="/en/invite/family-join-request"/>
+                <data android:path="/en/invite/lesson"/>
+                <data android:path="/ar/availability"/>
+                <data android:path="/ar/invite/family-adult-claim"/>
+                <data android:path="/ar/invite/preaccount-claim"/>
+                <data android:path="/ar/invite/family-guardian"/>
+                <data android:path="/ar/invite/family-join-request"/>
+                <data android:path="/ar/invite/lesson"/>
                 <!-- domains:end -->
             </intent-filter>
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>

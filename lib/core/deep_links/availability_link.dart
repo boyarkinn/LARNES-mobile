@@ -1,16 +1,16 @@
 import '../config/release_domains.dart';
 
-/// Keep public poll credentials in the fragment, just as in the browser.
 bool isLarnesWebLink(Uri uri) =>
     uri.scheme == 'https' &&
     ReleaseDomains.linkHosts.contains(uri.host) &&
     uri.port == 443 &&
     uri.userInfo.isEmpty;
 
+/// Keep public poll credentials in the fragment, just as in the browser.
 String? mapAvailabilityUriToAppPath(Uri uri) {
   if (!isLarnesWebLink(uri)) return null;
   final match = RegExp(
-    r'^/(?:(ru|en|ar)/)?availability/?$',
+    r'^/(?:(ru|en|ar)/)?availability$',
   ).firstMatch(uri.path);
   if (match == null) return null;
   return Uri(
@@ -62,4 +62,4 @@ bool isAvailabilityWebUri(Uri uri, Uri origin) =>
     uri.host == origin.host &&
     uri.port == origin.port &&
     uri.userInfo.isEmpty &&
-    RegExp(r'^/(ru|en|ar)/availability/?$').hasMatch(uri.path);
+    RegExp(r'^/(ru|en|ar)/availability$').hasMatch(uri.path);

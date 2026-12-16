@@ -1,10 +1,24 @@
 {
-  "revision": "0cef43c6f254cb21e50fdd45bf86d1bbd4599d769b7a1a4e4d37a54dedafec4a",
-  "publicSite": "https://larnes.ru",
-  "mobileApi": "https://larnes.ru",
-  "audio": "https://audio.larnes.ru",
-  "legacyAudio": [],
+  "revision": "e55ebfd5920010203963d0129f32188657072343db923577582a8b7fb79e30aa",
+  "publicSite": "https://larnes.com",
+  "mobileApi": "https://larnes.com",
+  "audio": "https://audio.larnes.com",
+  "legacyAudio": [
+    "https://audio.larnes.ru"
+  ],
   "linkHosts": [
+    "larnes.com",
     "larnes.ru"
+  ],
+  "pollHosts": [
+    "larnes.com",
+    "larnes.ru"
+  ],
+  "inviteKinds": [
+    "family-adult-claim",
+    "preaccount-claim",
+    "family-guardian",
+    "family-join-request",
+    "lesson"
   ]
 }

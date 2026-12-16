@@ -2,43 +2,19 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import '../config/release_domains.dart';
 import 'availability_link.dart';
 
 /// Maps a trusted /{locale}/invite/... → in-app /invite/... path.
 String? mapInviteUriToAppPath(Uri uri) {
   if (!isLarnesWebLink(uri)) return null;
-  final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-  if (segments.isEmpty) {
-    return null;
-  }
-
-  final inviteIndex = segments.indexOf('invite');
-  if (inviteIndex < 0 ||
-      inviteIndex > 1 ||
-      (inviteIndex == 1 &&
-          !const ['ru', 'en', 'ar'].contains(segments.first))) {
-    return null;
-  }
-
-  final inviteParts = segments.sublist(inviteIndex);
-  if (inviteParts.length != 2) {
-    return null;
-  }
-
-  var kind = inviteParts[1];
-  if (kind == 'preaccount-claim') {
-    kind = 'family-adult-claim';
-  }
-
-  final allowed = {
-    'family-adult-claim',
-    'family-guardian',
-    'family-join-request',
-    'lesson',
-  };
-  if (!allowed.contains(kind)) {
-    return null;
-  }
+  final match = RegExp(
+    r'^/(?:(?:ru|en|ar)/)?invite/([a-z-]+)$',
+  ).firstMatch(uri.path);
+  if (match == null) return null;
+  final name = match.group(1)!;
+  if (!ReleaseDomains.inviteKinds.contains(name)) return null;
+  final kind = name == 'preaccount-claim' ? 'family-adult-claim' : name;
 
   final token = uri.queryParameters['token']?.trim() ?? '';
   if (token.isEmpty) {

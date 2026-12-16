@@ -9,7 +9,7 @@ class AppConfig {
     defaultValue: ReleaseDomains.publicSite,
   );
 
-  /// Override at run time: `--dart-define=API_BASE_URL=...`
+  /// Override at build time: `--dart-define=API_BASE_URL=...`
   ///
   /// Default: [prodApiBaseUrl] (VPS — работает с физического телефона).
   /// Локальный platform: `http://<LAN-IP>:3200` или эмулятор `http://10.0.2.2:3200`.

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:larnes_mobile/core/config/app_config.dart';
+import 'package:larnes_mobile/core/config/release_domains.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:larnes_mobile/trainers/audio/catalog_audio_store.dart';
@@ -9,6 +11,38 @@ import 'package:larnes_mobile/trainers/audio/catalog_playlist.dart';
 import 'package:larnes_mobile/trainers/audio/exercise_audio_manifest.dart';
 
 void main() {
+  test(
+    'same recording across old and new hosts shares the verified API cache',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('catalog-move-');
+      addTearDown(() => dir.delete(recursive: true));
+      final bytes = [0x49, 0x44, 0x33, 1, 2, 3];
+      final urls = <Uri>[];
+      for (final base in [
+        ...ReleaseDomains.legacyAudio,
+        catalogAudioPublicBase,
+      ]) {
+        final clip = _clip(bytes, 'number:8', base);
+        final store = track(
+          CatalogAudioStore(
+            directory: dir,
+            fetch: (url, signal) async {
+              urls.add(url);
+              return bytes;
+            },
+          ),
+        );
+        final launch = await store.prepare(_manifest([clip], 4));
+        expect(launch.packReady, isTrue);
+        expect(await File(launch.stimulusPaths.single).readAsBytes(), bytes);
+        final api = AppConfig.apiBaseUrl, sha = clip.sha256;
+        expect(urls.single.toString(), '$api/api/trainers/audio-fallback/$sha');
+        launch.release();
+        await store.waitForMaintenance();
+      }
+    },
+  );
+
   test(
     'downloads a real recording once, reuses it, and keeps the open launch',
     () async {

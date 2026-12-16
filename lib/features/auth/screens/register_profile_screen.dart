@@ -11,7 +11,6 @@ import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/features/auth/auth_flow_labels.dart';
 import 'package:larnes_mobile/features/auth/models/register_flow.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_buttons.dart';
-import 'package:larnes_mobile/features/auth/widgets/auth_header.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_web_flow_shell.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_text_field.dart';
 import 'package:larnes_mobile/core/formatting/date_of_birth_input.dart';
@@ -21,6 +20,7 @@ import 'package:larnes_mobile/core/config/mobile_config.dart';
 import 'package:larnes_mobile/core/api/places_api.dart';
 import 'package:larnes_mobile/core/widgets/place_autocomplete_field.dart';
 import 'package:larnes_mobile/core/navigation/legal_web_url.dart';
+import 'package:larnes_mobile/core/navigation/public_site.dart';
 import 'package:larnes_mobile/core/navigation/open_external_url.dart';
 
 String _registrationUuid() {
@@ -552,7 +552,8 @@ class _RegisterProfileScreenState extends State<RegisterProfileScreen> {
   }
 
   Future<void> _openLegalPath(String path) async {
-    await openExternalUrlString(buildAppWebUrl(path));
+    final base = await currentPublicSite();
+    if (mounted) await openExternalUrlString(buildAppWebUrl(path, base: base));
   }
 
   Widget _passwordFields(AppLocalizations l10n) {

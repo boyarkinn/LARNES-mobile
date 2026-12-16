@@ -461,7 +461,7 @@
   "parentTrainersLaunching": "Launching…",
   "parentTrainersDirectionMismatch": "This trainer does not belong to the selected direction.",
   "parentTrainersWebOnlyTitle": "No mobile implementation",
-  "parentTrainersWebOnlyMessage": "This trainer is web-only for now. Open LARNES in a browser.",
+  "parentTrainersWebOnlyMessage": "Open Trainers on the LARNES website. This trainer is currently available only in a browser.",
   "parentTrainersPlayNext": "Next",
   "parentTrainersPlayFinish": "Finish",
   "parentTrainersPlayExit": "Back to settings",

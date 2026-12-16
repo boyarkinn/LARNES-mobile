@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:larnes_mobile/core/config/app_config.dart';
 import 'package:larnes_mobile/core/locale/locale_controller.dart';
 import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/features/parent/models/lesson_call_pass.dart';
@@ -234,7 +235,7 @@ class _MediaHarness {
     final web = platform.view!;
     web.params.onLoadStop?.call(
       web.controllerFromPlatform<InAppWebViewController>(platform.controller),
-      WebUri('https://larnes.ru/'),
+      WebUri(AppConfig.apiBaseUrl),
     );
     await tester.pumpAndSettle();
   }
@@ -1014,11 +1015,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(platform.controller.origin, startsWith('https://larnes.ru'));
+      expect(Uri.parse(platform.controller.origin!).origin, Uri.parse(AppConfig.apiBaseUrl).origin);
       final web = platform.view!;
       web.params.onLoadStop?.call(
         web.controllerFromPlatform<InAppWebViewController>(platform.controller),
-        WebUri('https://larnes.ru/'),
+        WebUri(AppConfig.apiBaseUrl),
       );
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 550));

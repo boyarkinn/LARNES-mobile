@@ -7,6 +7,7 @@ import 'package:larnes_mobile/core/auth/auth_scope.dart';
 import 'package:larnes_mobile/core/auth/auth_session.dart';
 import 'package:larnes_mobile/core/auth/token_storage.dart';
 import 'package:larnes_mobile/core/config/app_config.dart';
+import 'package:larnes_mobile/core/navigation/public_site.dart';
 import 'package:larnes_mobile/core/deep_links/availability_link.dart';
 import 'package:larnes_mobile/core/routing/home_path_mapper.dart';
 import 'package:larnes_mobile/l10n/l10n_extensions.dart';
@@ -73,7 +74,13 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
       final accountId = _auth!.user?.id;
       final token = await TokenStorage().readToken();
       if (!mounted || revision != _revision) return;
-      final origin = availabilityOrigin(widget.route, AppConfig.publicBaseUrl);
+      // Old poll links may outlive direct service on the previous host.
+      // Resolve before setting scoped cookies, then pin this view to one site.
+      final linked = availabilityOrigin(widget.route, AppConfig.publicBaseUrl);
+      final origin = linked.origin == AppConfig.publicBaseUrl
+          ? linked
+          : Uri.parse(await currentPublicSite());
+      if (!mounted || revision != _revision) return;
       final session = AvailabilityWebSession(origin: origin);
       _session = session;
       await session.prepare(userId: accountId, token: token);
@@ -153,12 +160,15 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     NavigationAction action,
   ) async {
     final uri = action.request.url;
-    if (uri == null) return NavigationActionPolicy.CANCEL;
-    if (isAvailabilityWebUri(
-      uri,
-      availabilityOrigin(widget.route, AppConfig.publicBaseUrl),
-    )) {
+    if (uri == null || !_current(web) || _session == null) {
+      return NavigationActionPolicy.CANCEL;
+    }
+    if (isAvailabilityWebUri(uri, _session!.origin)) {
       return NavigationActionPolicy.ALLOW;
+    }
+    if (mapAvailabilityUriToAppPath(uri) != null) {
+      // Never bounce a missed cross-host redirect back into the app.
+      return NavigationActionPolicy.CANCEL;
     }
     if (action.isForMainFrame == true && uri.scheme == 'https') {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -236,10 +246,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                                   current == null ||
                                   !isAvailabilityWebUri(
                                     current,
-                                    availabilityOrigin(
-                                      widget.route,
-                                      AppConfig.publicBaseUrl,
-                                    ),
+                                    _session!.origin,
                                   ) ||
                                   arguments.length != 1 ||
                                   arguments.first is! Map) {

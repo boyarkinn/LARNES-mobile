@@ -2045,7 +2045,7 @@ abstract class AppLocalizations {
   /// No description provided for @parentTrainersWebOnlyMessage.
   ///
   /// In en, this message translates to:
-  /// **'This trainer is web-only for now. Open LARNES in a browser.'**
+  /// **'Open Trainers on the LARNES website. This trainer is currently available only in a browser.'**
   String get parentTrainersWebOnlyMessage;
 
   /// No description provided for @parentTrainersPlayNext.

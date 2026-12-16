@@ -1,15 +1,15 @@
-import 'package:larnes_mobile/core/config/app_config.dart';
+import '../config/app_config.dart';
 
-String buildLegalHubUrl({required String locale}) {
-  final base = AppConfig.publicBaseUrl.replaceFirst(RegExp(r'/$'), '');
+String buildLegalHubUrl({
+  required String locale,
+  String base = AppConfig.publicBaseUrl,
+}) {
   final language = locale == 'en' ? 'en' : 'ru';
-
-  return '$base/$language/legal';
+  return buildAppWebUrl('/$language/legal', base: base);
 }
 
-String buildAppWebUrl(String path) {
-  final base = AppConfig.publicBaseUrl.replaceFirst(RegExp(r'/$'), '');
+String buildAppWebUrl(String path, {String base = AppConfig.publicBaseUrl}) {
+  final origin = base.replaceFirst(RegExp(r'/$'), '');
   final normalizedPath = path.startsWith('/') ? path : '/$path';
-
-  return '$base$normalizedPath';
+  return '$origin$normalizedPath';
 }

@@ -412,7 +412,7 @@
   "parentTrainersLaunching": "Запуск…",
   "parentTrainersDirectionMismatch": "Тренажёр не относится к выбранному направлению.",
   "parentTrainersWebOnlyTitle": "Нет мобильной версии",
-  "parentTrainersWebOnlyMessage": "Этот тренажёр пока доступен только в браузере. Откройте сайт LARNES.",
+  "parentTrainersWebOnlyMessage": "Откройте раздел «Тренажёры» на сайте LARNES. Этот тренажёр пока работает только в браузере.",
   "parentTrainersPlayNext": "Далее",
   "parentTrainersPlayFinish": "Завершить",
   "parentTrainersPlayExit": "К параметрам",

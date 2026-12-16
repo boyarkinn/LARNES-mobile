@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:larnes_mobile/core/api/parent_api.dart';
 import 'package:larnes_mobile/core/auth/auth_scope.dart';
-import 'package:larnes_mobile/core/config/app_config.dart';
+import 'package:larnes_mobile/core/navigation/legal_web_url.dart';
+import 'package:larnes_mobile/core/navigation/public_site.dart';
 import 'package:larnes_mobile/core/config/mobile_config.dart';
 import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/core/formatting/date_of_birth_input.dart';
@@ -247,11 +248,13 @@ class _AddChildScreenState extends State<AddChildScreen> {
             TextButton(
               style: TextButton.styleFrom(foregroundColor: ParentColors.shell),
               onPressed: _config?.childConsentPath.isNotEmpty == true
-                  ? () {
-                      final base = AppConfig.publicBaseUrl.replaceFirst(RegExp(r'/$'), '');
-                      SharePlus.instance.share(
-                        ShareParams(text: '$base${_config!.childConsentPath}'),
+                  ? () async {
+                      final link = buildAppWebUrl(
+                        _config!.childConsentPath,
+                        base: await currentPublicSite(),
                       );
+                      if (!mounted) return;
+                      await SharePlus.instance.share(ShareParams(text: link));
                     }
                   : null,
               child: Text(l10n.parentChildLegalDocumentLink),

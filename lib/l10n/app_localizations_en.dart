@@ -1066,7 +1066,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get parentTrainersWebOnlyMessage =>
-      'This trainer is web-only for now. Open LARNES in a browser.';
+      'Open Trainers on the LARNES website. This trainer is currently available only in a browser.';
 
   @override
   String get parentTrainersPlayNext => 'Next';

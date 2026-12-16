@@ -92,24 +92,27 @@ void main() {
       expect(result?.childSessionToken, 'fresh-board-token');
       expect(await storage.readToken(), 'fresh-board-token');
     });
-    test('uses stored child token when present', () async {
+
+    test('board refreshes a stored child token for the current assignment', () async {
+      final device = _deviceWithActiveChild(withLessonStatus: true);
       final storage = MemoryChildSessionTokenStorage();
-      await storage.writeToken('stored-child-jwt');
+      await storage.writeToken('previous-assignment-jwt');
+      final api = _RestoreFakeApi(
+        resumeResult: KioskScanResult.fromActiveChild(
+          activeChild: device.activeChild!,
+          childSessionToken: 'current-assignment-jwt',
+        ),
+      );
 
       final result = await restoreKioskChildBoundSnapshot(
-        device: _deviceWithActiveChild(withLessonStatus: true),
-        kioskApi: _RestoreFakeApi(
-          resumeResult: const KioskScanResult(
-            outcome: KioskScanOutcome.noProgram,
-            childId: '88888888-8888-4888-8888-888888888888',
-            childDisplayName: 'unused',
-            childSessionToken: 'unused',
-          ),
-        ),
+        device: device,
+        kioskApi: api,
         childSessionTokenStorage: storage,
       );
 
-      expect(result?.childSessionToken, 'stored-child-jwt');
+      expect(api.resumeCalls, 1);
+      expect(result?.childSessionToken, 'current-assignment-jwt');
+      expect(await storage.readToken(), 'current-assignment-jwt');
       expect(result?.childLastName, 'Петрова');
     });
 

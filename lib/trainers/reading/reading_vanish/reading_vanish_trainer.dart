@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:larnes_mobile/trainers/reading/reading_vanish/model.dart';
 import 'package:larnes_mobile/trainers/reading/shared/passage.dart';
 import 'package:larnes_mobile/trainers/reading/shared/reading_passage_play.dart';
 import 'package:larnes_mobile/trainers/reading/shared/text_passage_display.dart';
@@ -18,25 +19,34 @@ class ReadingVanishTrainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final snapshot = readTrainerRuntimeSnapshot('reading-vanish', params);
     final play =
-        passagePlayFromSnapshot(
-          readTrainerRuntimeSnapshot('reading-vanish', params),
-        ) ??
-        passagePlayFromParams(params);
+        passagePlayFromSnapshot(snapshot) ?? passagePlayFromParams(params);
+    final text = play.text.isEmpty && params['source'] == 'custom'
+        ? params['customText']?.toString().trim() ?? ''
+        : play.text;
+    final speed = readingVanishWordsPerMinute(
+      (snapshot ?? params)['wordsPerMinute'],
+    );
+    final wordPlan = speed == null ? null : buildWordVanishPlan(text, speed);
+    final units =
+        wordPlan?.units ??
+        (text == play.text ? play.units : buildVanishUnits(text));
 
     return ReadingPassagePlay(
       instruction: readingVanishInstructionText,
       trainerKey: 'reading-vanish',
-      letterCount: play.letterCount,
+      letterCount: vanishLetterCount(units),
       letterPauseMs: play.letterPauseMs,
+      letterStepEnds: wordPlan?.stepEnds,
       onComplete: onComplete,
-      resetToken: '${play.text}|${play.letterPauseMs}',
+      resetToken: '$text|${play.letterPauseMs}|$speed',
       scene: (hiddenOrder) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: TextPassageDisplay(
-          key: ValueKey(play.text),
+          key: ValueKey(text),
           hiddenOrder: hiddenOrder,
-          units: play.units,
+          units: units,
           followReading: true,
           centered: true,
         ),

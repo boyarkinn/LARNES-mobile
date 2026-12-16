@@ -28,13 +28,16 @@ final letterGraphemePattern = RegExp(r'\p{L}', unicode: true);
 bool isLetterGrapheme(String grapheme) =>
     letterGraphemePattern.hasMatch(grapheme);
 
-List<VanishUnit> buildVanishUnits(String text) {
+List<VanishUnit> buildVanishUnits(
+  String text, {
+  bool Function(String grapheme) hasOwnStep = isLetterGrapheme,
+}) {
   final units = <VanishUnit>[];
   final leading = <String>[];
   var order = 0;
 
   for (final grapheme in text.characters) {
-    if (!isLetterGrapheme(grapheme)) {
+    if (!hasOwnStep(grapheme)) {
       if (order == 0) {
         leading.add(grapheme);
       } else {

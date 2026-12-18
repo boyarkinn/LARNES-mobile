@@ -16,7 +16,7 @@
   "passwordHide": "Hide password",
   "passwordCapsLock": "Caps Lock is on",
   "loginSubtitle": "Phone, email or username and password",
-  "loginFieldLabel": "Email or phone",
+  "loginFieldLabel": "Username, email or phone",
   "passwordLabel": "Password",
   "forgotPassword": "Forgot password?",
   "rememberMe": "Remember me",

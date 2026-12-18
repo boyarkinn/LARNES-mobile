@@ -16,7 +16,7 @@
   "passwordHide": "Скрыть пароль",
   "passwordCapsLock": "Включён Caps Lock",
   "loginSubtitle": "Телефон, email или логин и пароль",
-  "loginFieldLabel": "Email или телефон",
+  "loginFieldLabel": "Логин, email или телефон",
   "passwordLabel": "Пароль",
   "forgotPassword": "Забыли пароль?",
   "rememberMe": "Запомнить меня",

@@ -9,6 +9,7 @@ class AuthUser {
     required this.id,
     required this.accountType,
     this.email,
+    this.chosenName,
     this.firstName,
     this.lastName,
     this.phone,
@@ -28,6 +29,7 @@ class AuthUser {
       id: json['id'] as String,
       accountType: json['accountType'] as String,
       email: json['email'] as String?,
+      chosenName: json['displayName'] as String?,
       firstName: json['firstName'] as String?,
       lastName: json['lastName'] as String?,
       phone: json['phone'] as String?,
@@ -46,6 +48,7 @@ class AuthUser {
   final String id;
   final String accountType;
   final String? email;
+  final String? chosenName;
   final String? firstName;
   final String? lastName;
   final String? phone;
@@ -60,6 +63,8 @@ class AuthUser {
   final bool emailVerified;
 
   String get displayName {
+    final name = chosenName?.trim();
+    if (name != null && name.isNotEmpty) return name;
     final parts = [
       firstName,
       lastName,
@@ -67,7 +72,7 @@ class AuthUser {
     if (parts.isNotEmpty) {
       return parts.join(' ');
     }
-    return email ?? phone ?? id;
+    return '—';
   }
 
   String get fullName {
@@ -194,6 +199,22 @@ class AuthApi {
       if (error.response?.statusCode == 401) {
         await _client.tokenStorage.clearToken();
         return null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<AuthUser> updateIdentity(Map<String, String> input) async {
+    try {
+      final response = await _client.dio.patch<Map<String, dynamic>>(
+        '/api/mobile/account/identity',
+        data: input,
+      );
+      return AuthUser.fromJson(response.data!['user'] as Map<String, dynamic>);
+    } on DioException catch (error) {
+      final data = error.response?.data;
+      if (data is Map && data['message'] is String) {
+        throw AuthApiException(data['message'] as String);
       }
       rethrow;
     }

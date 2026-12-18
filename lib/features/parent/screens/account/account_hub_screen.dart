@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/shell/account_identity.dart';
 import 'package:larnes_mobile/features/parent/widgets/account/account_time_zone_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +7,6 @@ import 'package:larnes_mobile/core/api/guardians_api.dart';
 import 'package:larnes_mobile/core/app_update/app_update_account_section.dart';
 import 'package:larnes_mobile/core/api/parent_account_api.dart';
 import 'package:larnes_mobile/core/api/parent_api.dart';
-import 'package:larnes_mobile/core/api/parent_panel_error.dart';
 import 'package:larnes_mobile/core/auth/auth_session.dart';
 import 'package:larnes_mobile/core/auth/auth_scope.dart';
 import 'package:larnes_mobile/core/locale/locale_scope.dart';
@@ -32,7 +32,6 @@ class _AccountHubScreenState extends State<AccountHubScreen> {
   int _lastParentDataRevision = 0;
   bool _isLoading = true;
   String? _error;
-  String? _errorCode;
   ParentAccountSnapshot? _snapshot;
   List<ParentChild> _children = const [];
   GuardiansSnapshot? _guardians;
@@ -113,7 +112,6 @@ class _AccountHubScreenState extends State<AccountHubScreen> {
       setState(() {
         _isLoading = true;
         _error = null;
-        _errorCode = null;
       });
     }
 
@@ -143,13 +141,11 @@ class _AccountHubScreenState extends State<AccountHubScreen> {
         _guardians = guardians;
         _isLoading = false;
         _error = null;
-        _errorCode = null;
       });
     } on ParentAccountApiException catch (error) {
       if (mounted) {
         setState(() {
           _error = error.message;
-          _errorCode = error.code;
           _isLoading = false;
         });
       }
@@ -198,6 +194,7 @@ class _AccountHubScreenState extends State<AccountHubScreen> {
       await AuthScope.of(
         context,
       ).parentAccountApi.logoutAllDevices(locale: locale);
+      if (!mounted) return;
       await AuthScope.of(context).logout();
       if (mounted) {
         context.go('/login');
@@ -376,6 +373,17 @@ class _AccountHubScreenState extends State<AccountHubScreen> {
                     : l10n.parentAccountNotSet,
                 valueMuted: user.fullName.isEmpty,
                 onTap: () => _openAccountRoute('/parent/account/profile'),
+              ),
+              const AccountDivider(),
+              AccountFieldGroup(
+                label: identityLabel(LocaleScope.of(context).localeCode),
+                value: user.displayName,
+                valueMuted: user.chosenName == null,
+                onTap: () async {
+                  if (await openIdentity(context) && mounted) {
+                    await _load(silent: true);
+                  }
+                },
               ),
               const AccountDivider(),
               AccountFieldGroup(

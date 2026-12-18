@@ -58,7 +58,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginSubtitle => 'Phone, email or username and password';
 
   @override
-  String get loginFieldLabel => 'Email or phone';
+  String get loginFieldLabel => 'Username, email or phone';
 
   @override
   String get passwordLabel => 'Password';

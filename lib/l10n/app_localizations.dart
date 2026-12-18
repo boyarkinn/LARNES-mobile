@@ -197,7 +197,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginFieldLabel.
   ///
   /// In en, this message translates to:
-  /// **'Email or phone'**
+  /// **'Username, email or phone'**
   String get loginFieldLabel;
 
   /// No description provided for @passwordLabel.

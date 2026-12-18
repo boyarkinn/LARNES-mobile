@@ -13,13 +13,13 @@ class AdminAccountLoginScreen extends StatefulWidget {
   const AdminAccountLoginScreen({super.key});
 
   @override
-  State<AdminAccountLoginScreen> createState() => _AdminAccountLoginScreenState();
+  State<AdminAccountLoginScreen> createState() =>
+      _AdminAccountLoginScreenState();
 }
 
 class _AdminAccountLoginScreenState extends State<AdminAccountLoginScreen> {
   final _currentPasswordController = TextEditingController();
   final _newLoginController = TextEditingController();
-  final _confirmLoginController = TextEditingController();
   bool _isSubmitting = false;
   String? _error;
 
@@ -27,7 +27,6 @@ class _AdminAccountLoginScreenState extends State<AdminAccountLoginScreen> {
   void dispose() {
     _currentPasswordController.dispose();
     _newLoginController.dispose();
-    _confirmLoginController.dispose();
     super.dispose();
   }
 
@@ -42,7 +41,7 @@ class _AdminAccountLoginScreenState extends State<AdminAccountLoginScreen> {
       final user = await AuthScope.of(context).adminAccountApi.updateLogin(
         currentPassword: _currentPasswordController.text,
         newLogin: _newLoginController.text.trim(),
-        confirmNewLogin: _confirmLoginController.text.trim(),
+        confirmNewLogin: _newLoginController.text.trim(),
         locale: locale,
       );
       if (!mounted) {
@@ -82,12 +81,6 @@ class _AdminAccountLoginScreenState extends State<AdminAccountLoginScreen> {
             AdminTextField(
               controller: _newLoginController,
               label: l10n.parentAccountNewLogin,
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 12),
-            AdminTextField(
-              controller: _confirmLoginController,
-              label: l10n.parentAccountConfirmNewLogin,
               textInputAction: TextInputAction.done,
             ),
             const SizedBox(height: 24),

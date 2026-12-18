@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/shell/account_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:larnes_mobile/core/auth/auth_session.dart';
@@ -18,6 +19,7 @@ class HomePlaceholderScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(l10n.appTitle),
         actions: [
+          const AccountIdentityButton(),
           const LanguageSwitcher(),
           TextButton(
             onPressed: () async {

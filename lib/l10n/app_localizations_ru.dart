@@ -58,7 +58,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get loginSubtitle => 'Телефон, email или логин и пароль';
 
   @override
-  String get loginFieldLabel => 'Email или телефон';
+  String get loginFieldLabel => 'Логин, email или телефон';
 
   @override
   String get passwordLabel => 'Пароль';

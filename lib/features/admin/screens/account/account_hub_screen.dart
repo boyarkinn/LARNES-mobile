@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/shell/account_identity.dart';
 import 'package:larnes_mobile/features/admin/widgets/admin_account_time_zone_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -129,6 +130,7 @@ class _AdminAccountHubScreenState extends State<AdminAccountHubScreen> {
       await AuthScope.of(
         context,
       ).adminAccountApi.logoutAllDevices(locale: locale);
+      if (!mounted) return;
       await AuthScope.of(context).logout();
       if (mounted) {
         context.go('/login');
@@ -211,13 +213,27 @@ class _AdminAccountHubScreenState extends State<AdminAccountHubScreen> {
       children: [
         AdminAccountCard(
           title: l10n.adminAccountSectionProfile,
-          child: AdminAccountFieldGroup(
-            label: l10n.parentAccountFieldFullName,
-            value: user.fullName.isNotEmpty
-                ? user.fullName
-                : l10n.adminAccountNotSet,
-            valueMuted: user.fullName.isEmpty,
-            onTap: () => _openAccountRoute('/admin/account/profile'),
+          child: Column(
+            children: [
+              AdminAccountFieldGroup(
+                label: l10n.parentAccountFieldFullName,
+                value: user.fullName.isNotEmpty
+                    ? user.fullName
+                    : l10n.adminAccountNotSet,
+                valueMuted: user.fullName.isEmpty,
+                onTap: () => _openAccountRoute('/admin/account/profile'),
+              ),
+              AdminAccountFieldGroup(
+                label: identityLabel(LocaleScope.of(context).localeCode),
+                value: user.displayName,
+                valueMuted: user.chosenName == null,
+                onTap: () async {
+                  if (await openIdentity(context) && mounted) {
+                    await _load(silent: true);
+                  }
+                },
+              ),
+            ],
           ),
         ),
         AdminAccountCard(

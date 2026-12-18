@@ -19,7 +19,6 @@ class AccountLoginScreen extends StatefulWidget {
 class _AccountLoginScreenState extends State<AccountLoginScreen> {
   final _currentPasswordController = TextEditingController();
   final _newLoginController = TextEditingController();
-  final _confirmLoginController = TextEditingController();
   bool _isSubmitting = false;
   String? _error;
 
@@ -27,7 +26,6 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
   void dispose() {
     _currentPasswordController.dispose();
     _newLoginController.dispose();
-    _confirmLoginController.dispose();
     super.dispose();
   }
 
@@ -42,7 +40,7 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
       final user = await AuthScope.of(context).parentAccountApi.updateLogin(
         currentPassword: _currentPasswordController.text,
         newLogin: _newLoginController.text.trim(),
-        confirmNewLogin: _confirmLoginController.text.trim(),
+        confirmNewLogin: _newLoginController.text.trim(),
         locale: locale,
       );
       if (!mounted) {
@@ -82,12 +80,6 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
             DeskTextField(
               controller: _newLoginController,
               label: l10n.parentAccountNewLogin,
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 12),
-            DeskTextField(
-              controller: _confirmLoginController,
-              label: l10n.parentAccountConfirmNewLogin,
               textInputAction: TextInputAction.done,
             ),
             const SizedBox(height: 24),

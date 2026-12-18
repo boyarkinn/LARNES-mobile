@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/shell/account_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:larnes_mobile/core/api/network_api.dart';
@@ -120,11 +121,9 @@ class _NetworkCentersScreenState extends State<NetworkCentersScreen> {
       appBar: AppBar(
         title: Text(l10n.networkCentersTitle),
         actions: [
+          const AccountIdentityButton(),
           const LanguageSwitcher(),
-          TextButton(
-            onPressed: _logout,
-            child: Text(l10n.logoutButton),
-          ),
+          TextButton(onPressed: _logout, child: Text(l10n.logoutButton)),
         ],
       ),
       body: _buildBody(),
@@ -145,15 +144,9 @@ class _NetworkCentersScreenState extends State<NetworkCentersScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-              ),
+              Text(_error!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _load,
-                child: Text(l10n.continueButton),
-              ),
+              FilledButton(onPressed: _load, child: Text(l10n.continueButton)),
             ],
           ),
         ),
@@ -205,8 +198,8 @@ class _NetworkCentersScreenState extends State<NetworkCentersScreen> {
           Text(
             l10n.networkDevicesHint,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 12),
           Align(
@@ -233,10 +226,7 @@ class _NetworkCentersScreenState extends State<NetworkCentersScreen> {
 }
 
 class _EmptySectionMessage extends StatelessWidget {
-  const _EmptySectionMessage({
-    required this.title,
-    this.description,
-  });
+  const _EmptySectionMessage({required this.title, this.description});
 
   final String title;
   final String? description;
@@ -250,17 +240,14 @@ class _EmptySectionMessage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            Text(title, style: Theme.of(context).textTheme.titleSmall),
             if (description != null) ...[
               const SizedBox(height: 8),
               Text(
                 description!,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ],

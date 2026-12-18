@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:larnes_mobile/features/shell/second_contact.dart';
 import 'package:larnes_mobile/core/api/auth_api.dart';
 import 'package:larnes_mobile/core/auth/auth_scope.dart';
 import 'package:larnes_mobile/core/locale/locale_scope.dart';
+
+String _accountLabel(String code) => switch (code) {
+  'ru' => 'Аккаунт',
+  'ar' => 'الحساب',
+  _ => 'Account',
+};
 
 String identityLabel(String code) => switch (code) {
   'ru' => 'Имя для общения',
@@ -15,7 +22,7 @@ class AccountIdentityButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     icon: const Icon(Icons.manage_accounts_outlined),
-    tooltip: identityLabel(LocaleScope.of(context).localeCode),
+    tooltip: _accountLabel(LocaleScope.of(context).localeCode),
     onPressed: () => openIdentity(context, editLogin: true),
   );
 }
@@ -120,7 +127,7 @@ class _IdentityState extends State<_IdentityScreen> {
         'Leave blank to use your first and last name.',
       ],
     };
-    final user = widget.user;
+    final user = AuthScope.of(context).user ?? widget.user;
     final fallback = [
       user.firstName,
       user.lastName,
@@ -130,7 +137,13 @@ class _IdentityState extends State<_IdentityScreen> {
       textDirection: _locale == 'ar' ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_changingLogin ? text[2] : identityLabel(_locale)),
+          title: Text(
+            _changingLogin
+                ? text[2]
+                : widget.editLogin
+                ? _accountLabel(_locale)
+                : identityLabel(_locale),
+          ),
           actions: [
             PopupMenuButton<String>(
               icon: const Icon(Icons.language),
@@ -193,6 +206,34 @@ class _IdentityState extends State<_IdentityScreen> {
                 onPressed: _busy ? null : () => _save(text[5]),
                 child: Text(_busy ? '…' : text[1]),
               ),
+              if (widget.editLogin &&
+                  !_changingLogin &&
+                  (user.accountType == 'teacher' ||
+                      user.accountType == 'network_owner')) ...[
+                const Divider(),
+                if (!user.phoneVerified)
+                  SecondContact(
+                    key: const ValueKey('sms'),
+                    channel: 'sms',
+                    locale: _locale,
+                    onVerified: () async {
+                      if (mounted) setState(() {});
+                    },
+                  )
+                else
+                  Text(user.phone ?? '', textDirection: TextDirection.ltr),
+                if (!user.emailVerified)
+                  SecondContact(
+                    key: const ValueKey('email'),
+                    channel: 'email',
+                    locale: _locale,
+                    onVerified: () async {
+                      if (mounted) setState(() {});
+                    },
+                  )
+                else
+                  Text(user.email ?? '', textDirection: TextDirection.ltr),
+              ],
               if (widget.editLogin) ...[
                 const Divider(),
                 Text(user.login ?? '—'),

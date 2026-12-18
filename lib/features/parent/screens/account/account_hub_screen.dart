@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/shell/second_contact.dart';
 import 'package:larnes_mobile/features/shell/account_identity.dart';
 import 'package:larnes_mobile/features/parent/widgets/account/account_time_zone_picker.dart';
 import 'package:flutter/material.dart';
@@ -411,31 +412,43 @@ class _AccountHubScreenState extends State<AccountHubScreen> {
           bandTitle: l10n.parentAccountSectionContacts,
           child: Column(
             children: [
-              AccountFieldGroup(
-                label: l10n.phoneLabel,
-                value: user.phone ?? l10n.parentAccountNotSet,
-                valueMuted: user.phone == null,
-                badgeLabel: user.phone != null
-                    ? (user.phoneVerified
-                          ? l10n.parentAccountContactVerified
-                          : l10n.parentAccountContactNotVerified)
-                    : null,
-                badgeVerified: user.phoneVerified,
-                onTap: () => _openAccountRoute('/parent/account/phone'),
-              ),
+              if (!user.phoneVerified)
+                SecondContact(
+                  channel: "sms",
+                  onVerified: () => _load(silent: true),
+                )
+              else
+                AccountFieldGroup(
+                  label: l10n.phoneLabel,
+                  value: user.phone ?? l10n.parentAccountNotSet,
+                  valueMuted: user.phone == null,
+                  badgeLabel: user.phone != null
+                      ? (user.phoneVerified
+                            ? l10n.parentAccountContactVerified
+                            : l10n.parentAccountContactNotVerified)
+                      : null,
+                  badgeVerified: user.phoneVerified,
+                  onTap: () => _openAccountRoute('/parent/account/phone'),
+                ),
               const AccountDivider(),
-              AccountFieldGroup(
-                label: l10n.emailLabel,
-                value: user.email ?? l10n.parentAccountNotSet,
-                valueMuted: user.email == null,
-                badgeLabel: user.email != null
-                    ? (user.emailVerified
-                          ? l10n.parentAccountContactVerified
-                          : l10n.parentAccountContactNotVerified)
-                    : null,
-                badgeVerified: user.emailVerified,
-                onTap: () => _openAccountRoute('/parent/account/email'),
-              ),
+              if (!user.emailVerified)
+                SecondContact(
+                  channel: "email",
+                  onVerified: () => _load(silent: true),
+                )
+              else
+                AccountFieldGroup(
+                  label: l10n.emailLabel,
+                  value: user.email ?? l10n.parentAccountNotSet,
+                  valueMuted: user.email == null,
+                  badgeLabel: user.email != null
+                      ? (user.emailVerified
+                            ? l10n.parentAccountContactVerified
+                            : l10n.parentAccountContactNotVerified)
+                      : null,
+                  badgeVerified: user.emailVerified,
+                  onTap: () => _openAccountRoute('/parent/account/email'),
+                ),
               const AccountDivider(),
               AccountFieldGroup(
                 label: l10n.parentAccountFieldLogin,

@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/shell/contact_reminder.dart';
 import 'package:larnes_mobile/features/shell/account_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -126,7 +127,7 @@ class _NetworkCentersScreenState extends State<NetworkCentersScreen> {
           TextButton(onPressed: _logout, child: Text(l10n.logoutButton)),
         ],
       ),
-      body: _buildBody(),
+      body: Column(children: [const ContactReminder(), Expanded(child: _buildBody())]),
     );
   }
 

@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/shell/contact_reminder.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -372,6 +373,7 @@ class _ChildPickerScreenState extends State<ChildPickerScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 22, 16, 36),
         children: [
+          const ContactReminder(),
           if (_isRefreshing)
             const Padding(
               padding: EdgeInsets.only(bottom: ParentChildCardMetrics.pickerListGap),

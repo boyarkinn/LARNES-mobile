@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/shell/contact_reminder.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -113,7 +114,7 @@ class _TrainersCatalogScreenState extends State<TrainersCatalogScreen> {
           child: Divider(height: 1, color: AdminColors.line),
         ),
       ),
-      body: _buildBody(l10n),
+      body: Column(children: [const ContactReminder(), Expanded(child: _buildBody(l10n))]),
     );
   }
 

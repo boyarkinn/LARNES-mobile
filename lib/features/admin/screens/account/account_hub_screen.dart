@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/shell/second_contact.dart';
 import 'package:larnes_mobile/features/shell/account_identity.dart';
 import 'package:larnes_mobile/features/admin/widgets/admin_account_time_zone_picker.dart';
 import 'package:flutter/material.dart';
@@ -240,31 +241,43 @@ class _AdminAccountHubScreenState extends State<AdminAccountHubScreen> {
           title: l10n.adminAccountSectionContacts,
           child: Column(
             children: [
-              AdminAccountFieldGroup(
-                label: l10n.phoneLabel,
-                value: user.phone ?? l10n.adminAccountNotSet,
-                valueMuted: user.phone == null,
-                badgeLabel: user.phone != null
-                    ? (user.phoneVerified
-                          ? l10n.parentAccountContactVerified
-                          : l10n.parentAccountContactNotVerified)
-                    : null,
-                badgeVerified: user.phoneVerified,
-                onTap: () => _openAccountRoute('/admin/account/phone'),
-              ),
+              if (!user.phoneVerified)
+                SecondContact(
+                  channel: "sms",
+                  onVerified: () => _load(silent: true),
+                )
+              else
+                AdminAccountFieldGroup(
+                  label: l10n.phoneLabel,
+                  value: user.phone ?? l10n.adminAccountNotSet,
+                  valueMuted: user.phone == null,
+                  badgeLabel: user.phone != null
+                      ? (user.phoneVerified
+                            ? l10n.parentAccountContactVerified
+                            : l10n.parentAccountContactNotVerified)
+                      : null,
+                  badgeVerified: user.phoneVerified,
+                  onTap: () => _openAccountRoute('/admin/account/phone'),
+                ),
               const AdminAccountDivider(),
-              AdminAccountFieldGroup(
-                label: l10n.emailLabel,
-                value: user.email ?? l10n.adminAccountNotSet,
-                valueMuted: user.email == null,
-                badgeLabel: user.email != null
-                    ? (user.emailVerified
-                          ? l10n.parentAccountContactVerified
-                          : l10n.parentAccountContactNotVerified)
-                    : null,
-                badgeVerified: user.emailVerified,
-                onTap: () => _openAccountRoute('/admin/account/email'),
-              ),
+              if (!user.emailVerified)
+                SecondContact(
+                  channel: "email",
+                  onVerified: () => _load(silent: true),
+                )
+              else
+                AdminAccountFieldGroup(
+                  label: l10n.emailLabel,
+                  value: user.email ?? l10n.adminAccountNotSet,
+                  valueMuted: user.email == null,
+                  badgeLabel: user.email != null
+                      ? (user.emailVerified
+                            ? l10n.parentAccountContactVerified
+                            : l10n.parentAccountContactNotVerified)
+                      : null,
+                  badgeVerified: user.emailVerified,
+                  onTap: () => _openAccountRoute('/admin/account/email'),
+                ),
               const AdminAccountDivider(),
               AdminAccountFieldGroup(
                 label: l10n.parentAccountFieldLogin,

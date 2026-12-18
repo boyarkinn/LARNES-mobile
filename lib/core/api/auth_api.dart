@@ -130,10 +130,15 @@ class AuthApi {
   final ApiClient _client;
 
   Future<List<PhoneCountry>> phoneCountries(String locale) async {
-    final response = await _client.dio.get('/api/mobile/auth/phone-countries',
-      queryParameters: {'locale': locale});
+    final response = await _client.dio.get(
+      '/api/mobile/auth/phone-countries',
+      queryParameters: {'locale': locale},
+    );
     final rows = response.data['countries'] as List;
-    return [for (final row in rows) (name: row['name'] as String, prefix: row['prefix'] as String)];
+    return [
+      for (final row in rows)
+        (name: row['name'] as String, prefix: row['prefix'] as String),
+    ];
   }
 
   Future<LoginOutcome> login({
@@ -211,6 +216,14 @@ class AuthApi {
       }
       rethrow;
     }
+  }
+
+  Future<Map<String, dynamic>> secondContact(Map<String, dynamic> input) async {
+    final response = await _client.dio.post<Map<String, dynamic>>(
+      '/api/mobile/account/second-contact',
+      data: input,
+    );
+    return response.data!;
   }
 
   Future<AuthUser> updateIdentity(Map<String, String> input) async {

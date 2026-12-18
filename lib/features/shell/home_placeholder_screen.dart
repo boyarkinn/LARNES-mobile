@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/shell/contact_reminder.dart';
 import 'package:larnes_mobile/features/shell/account_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -34,9 +35,9 @@ class HomePlaceholderScreen extends StatelessWidget {
       ),
       body: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: ListView(
           children: [
+            const ContactReminder(),
             Text(
               l10n.loggedInTitle,
               style: Theme.of(context).textTheme.headlineMedium,

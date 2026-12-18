@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/auth/registration_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:larnes_mobile/app/theme/parent_theme.dart';
@@ -11,19 +12,25 @@ class AuthLanguageFooterLink extends StatelessWidget {
 
   static String languageName(BuildContext context, String code) {
     final l10n = context.l10n;
+    if (code == 'ar') return 'العربية';
     return code == 'en' ? l10n.languageEn : l10n.languageRu;
   }
 
   static Future<void> showSheet(BuildContext context) async {
     final controller = LocaleScope.of(context);
     final l10n = context.l10n;
-    final current = controller.localeCode;
+    final registration = RegistrationLocale.maybeOf(context);
+    final current = registration
+        ? controller.registrationLocale.languageCode
+        : controller.localeCode;
 
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: ParentColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(ParentRadii.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(ParentRadii.card),
+        ),
       ),
       showDragHandle: true,
       builder: (sheetContext) {
@@ -60,7 +67,9 @@ class AuthLanguageFooterLink extends StatelessWidget {
                           selected: current == 'ru',
                           onTap: () async {
                             Navigator.of(sheetContext).pop();
-                            await controller.setLocale(const Locale('ru'));
+                            await controller.setRegistrationLocale(
+                              const Locale('ru'),
+                            );
                           },
                         ),
                         const AccountDivider(),
@@ -69,9 +78,24 @@ class AuthLanguageFooterLink extends StatelessWidget {
                           selected: current == 'en',
                           onTap: () async {
                             Navigator.of(sheetContext).pop();
-                            await controller.setLocale(const Locale('en'));
+                            await controller.setRegistrationLocale(
+                              const Locale('en'),
+                            );
                           },
                         ),
+                        if (registration) ...[
+                          const AccountDivider(),
+                          _AuthLanguageSheetOption(
+                            label: 'العربية',
+                            selected: current == 'ar',
+                            onTap: () async {
+                              Navigator.of(sheetContext).pop();
+                              await controller.setRegistrationLocale(
+                                const Locale('ar'),
+                              );
+                            },
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -86,8 +110,12 @@ class AuthLanguageFooterLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = LocaleScope.of(context);
-    final label = languageName(context, controller.localeCode);
+    final label = languageName(
+      context,
+      RegistrationLocale.maybeOf(context)
+          ? LocaleScope.of(context).registrationLocale.languageCode
+          : LocaleScope.of(context).localeCode,
+    );
 
     return Semantics(
       button: true,

@@ -134,6 +134,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginFailed => 'Sign in failed. Try again later.';
 
   @override
+  String get registrationChildDocument => 'Child data processing consent';
+
+  @override
+  String get registrationPhoneLabel => 'Phone with country code (+1…)';
+
+  @override
+  String get registrationEmailChoice => 'Use email instead';
+
+  @override
+  String get registrationAutoChoice => 'Use SMS when available';
+
+  @override
+  String get registrationNoLastName => 'I don’t have a family name';
+
+  @override
+  String get registrationExtraName => 'Additional names (optional)';
+
+  @override
+  String get registrationRequiredFields => 'Complete the required fields.';
+
+  @override
+  String get registrationCity => 'Select a city';
+
+  @override
+  String get registrationVerifiedContact => 'Verified';
+
+  @override
+  String get registrationUnverifiedContact => 'Unverified';
+
+  @override
+  String get registrationGetEmailCode => 'Get code by email';
+
+  @override
+  String get registrationPasswordWithLength => 'Password (8–100 characters)';
+
+  @override
   String get registerTitle => 'Register';
 
   @override

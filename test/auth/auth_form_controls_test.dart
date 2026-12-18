@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:larnes_mobile/app/theme/parent_theme.dart';
 import 'package:larnes_mobile/core/locale/locale_controller.dart';
 import 'package:larnes_mobile/core/locale/locale_scope.dart';
+import 'package:larnes_mobile/features/auth/models/register_flow.dart';
+import 'package:larnes_mobile/features/auth/registration_locale.dart';
 import 'package:larnes_mobile/features/auth/theme/auth_theme.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_buttons.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_text_field.dart';
@@ -18,7 +20,9 @@ void main() {
     expect(focusedBorder.borderSide.color, ParentColors.shell);
   });
 
-  testWidgets('AuthInput focused border uses AuthColors.cobalt', (tester) async {
+  testWidgets('AuthInput focused border uses AuthColors.cobalt', (
+    tester,
+  ) async {
     final localeController = LocaleController();
     final controller = TextEditingController();
 
@@ -39,7 +43,8 @@ void main() {
     await tester.pump();
 
     final field = tester.widget<TextField>(find.byType(TextField));
-    final focusedBorder = field.decoration!.focusedBorder! as OutlineInputBorder;
+    final focusedBorder =
+        field.decoration!.focusedBorder! as OutlineInputBorder;
     expect(focusedBorder.borderSide.color, AuthColors.cobalt);
   });
 
@@ -76,13 +81,77 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: OtpInput(controller: controller),
-        ),
+        home: Scaffold(body: OtpInput(controller: controller)),
       ),
     );
 
     expect(find.byType(TextField), findsNWidgets(6));
+    await tester.enterText(find.byType(TextField).at(2), '٠١٢-۳۴۵');
+    await tester.pump();
+    expect(controller.text, '012345');
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).autofillHints,
+      contains(AutofillHints.oneTimeCode),
+    );
+    controller.clear();
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, '12');
+    await tester.enterText(find.byType(TextField).at(2), '3');
+    expect(controller.text, '123');
+    await tester.enterText(find.byType(TextField).at(2), '');
+    expect(controller.text, '12');
+  });
+
+  test('School registration keeps both contacts after verification', () {
+    const initial = RegisterFlowData(
+      accountType: RegisterAccountType.networkOwner,
+      phone: '+79991112233',
+      email: 'owner@example.test',
+    );
+    final verified = initial.copyWith(
+      channel: RegisterContactChannel.email,
+      contact: initial.email,
+      verificationToken: 'token',
+    );
+    expect(verified.registrationContact, {
+      'registrationVersion': 2,
+      'accountType': 'network_owner',
+      'phone': initial.phone,
+      'email': initial.email,
+      'channel': 'email',
+      'contact': initial.email,
+    });
+  });
+
+  testWidgets('Arabic registration is RTL without changing cabinet language', (
+    tester,
+  ) async {
+    final localeController = LocaleController();
+    await localeController.setRegistrationLocale(const Locale('ar'));
+    await tester.pumpWidget(
+      LocaleScope(
+        localeController: localeController,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RegistrationLocale(
+            child: Builder(
+              builder: (context) =>
+                  Text(AppLocalizations.of(context)!.registerContactStepTitle),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      Directionality.of(tester.element(find.text('بيانات التواصل'))),
+      TextDirection.rtl,
+    );
+    expect(localeController.locale.languageCode, 'ru');
+    await localeController.setRegistrationLocale(const Locale('ru'));
+    await tester.pumpAndSettle();
+    expect(find.text('بيانات التواصل'), findsNothing);
   });
 
   testWidgets('AuthPrimaryButton web style renders label', (tester) async {
@@ -107,10 +176,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: AuthPrimaryButton(
-            label: 'Continue',
-            onPressed: () {},
-          ),
+          body: AuthPrimaryButton(label: 'Continue', onPressed: () {}),
         ),
       ),
     );

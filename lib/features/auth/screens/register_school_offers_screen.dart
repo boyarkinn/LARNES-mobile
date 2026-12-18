@@ -3,12 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:larnes_mobile/core/api/register_school_offers_api.dart';
 import 'package:larnes_mobile/core/auth/auth_scope.dart';
-import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/features/auth/auth_flow_labels.dart';
 import 'package:larnes_mobile/features/auth/models/register_flow.dart';
 import 'package:larnes_mobile/features/auth/theme/auth_theme.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_buttons.dart';
-import 'package:larnes_mobile/features/auth/widgets/auth_header.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_text_field.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_web_flow_shell.dart';
 import 'package:larnes_mobile/l10n/l10n_extensions.dart';
@@ -19,10 +17,12 @@ class RegisterSchoolOffersScreen extends StatefulWidget {
   final RegisterFlowData flow;
 
   @override
-  State<RegisterSchoolOffersScreen> createState() => _RegisterSchoolOffersScreenState();
+  State<RegisterSchoolOffersScreen> createState() =>
+      _RegisterSchoolOffersScreenState();
 }
 
-class _RegisterSchoolOffersScreenState extends State<RegisterSchoolOffersScreen> {
+class _RegisterSchoolOffersScreenState
+    extends State<RegisterSchoolOffersScreen> {
   bool _isLoading = true;
   bool _isPending = false;
   String? _error;
@@ -45,10 +45,10 @@ class _RegisterSchoolOffersScreenState extends State<RegisterSchoolOffersScreen>
       _error = null;
     });
     try {
-      final locale = LocaleScope.read(context).localeCode;
-      final offers = await AuthScope.of(context).registerSchoolOffersApi.listOffers(
-            channel: widget.flow.channel,
-            contact: widget.flow.contact,
+      final locale = Localizations.localeOf(context).languageCode;
+      final offers = await AuthScope.of(context).registerSchoolOffersApi
+          .listOffers(
+            flow: widget.flow,
             verificationToken: widget.flow.verificationToken,
             locale: locale,
           );
@@ -92,17 +92,16 @@ class _RegisterSchoolOffersScreenState extends State<RegisterSchoolOffersScreen>
       _error = null;
     });
     try {
-      final locale = LocaleScope.of(context).localeCode;
+      final locale = Localizations.localeOf(context).languageCode;
       await AuthScope.of(context).registerSchoolOffersApi.skip(
-            channel: widget.flow.channel,
-            contact: widget.flow.contact,
-            verificationToken: widget.flow.verificationToken,
-            locale: locale,
-          );
+        flow: widget.flow,
+        verificationToken: widget.flow.verificationToken,
+        locale: locale,
+      );
       if (!mounted) {
         return;
       }
-      context.push(
+      context.pushReplacement(
         '/register/${widget.flow.accountType.routeSlug}/profile',
         extra: widget.flow,
       );
@@ -175,10 +174,10 @@ class _RegisterSchoolOffersScreenState extends State<RegisterSchoolOffersScreen>
                       });
                     },
                     title: Text(
-                      [
-                        offer.networkDisplayName,
-                        offer.childFirstName,
-                      ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+                      [offer.networkDisplayName, offer.childFirstName]
+                          .whereType<String>()
+                          .where((s) => s.isNotEmpty)
+                          .join(' · '),
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -187,7 +186,10 @@ class _RegisterSchoolOffersScreenState extends State<RegisterSchoolOffersScreen>
                     ),
                     subtitle: Text(
                       offer.parentFirstName,
-                      style: GoogleFonts.inter(fontSize: 13, color: AuthColors.muted),
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: AuthColors.muted,
+                      ),
                     ),
                     controlAffinity: ListTileControlAffinity.leading,
                   ),

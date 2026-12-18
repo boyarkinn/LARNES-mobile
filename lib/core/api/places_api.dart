@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:larnes_mobile/l10n/registration_ar.dart';
 import 'package:larnes_mobile/core/api/api_client.dart';
 import 'package:larnes_mobile/core/api/api_error_body.dart';
 import 'package:larnes_mobile/l10n/app_localizations.dart';
@@ -64,15 +64,11 @@ class PlacesApi {
     required String query,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.get(
         '/api/places/suggest',
-        queryParameters: {
-          'locale': locale,
-          'mode': mode,
-          'q': query,
-        },
+        queryParameters: {'locale': locale, 'mode': mode, 'q': query},
       );
       final data = parseApiJsonBody(response.data);
       if (data == null || data['status'] != 'success') {
@@ -81,7 +77,10 @@ class PlacesApi {
 
       return (data['suggestions'] as List<dynamic>? ?? const [])
           .whereType<Map>()
-          .map((entry) => PlaceSuggestion.fromJson(Map<String, dynamic>.from(entry)))
+          .map(
+            (entry) =>
+                PlaceSuggestion.fromJson(Map<String, dynamic>.from(entry)),
+          )
           .where((suggestion) => suggestion.mapboxId.isNotEmpty)
           .toList(growable: false);
     } on DioException catch (error) {
@@ -100,15 +99,11 @@ class PlacesApi {
     required String mapboxId,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.get(
         '/api/places/resolve',
-        queryParameters: {
-          'locale': locale,
-          'mode': mode,
-          'mapboxId': mapboxId,
-        },
+        queryParameters: {'locale': locale, 'mode': mode, 'mapboxId': mapboxId},
       );
       final data = parseApiJsonBody(response.data);
       if (data == null || data['status'] != 'success') {
@@ -136,8 +131,11 @@ class PlacesApi {
     dynamic body,
     AppLocalizations l10n, {
     String? fallback,
-  }) =>
-      apiMessageFromBody(body, l10n, fallback: fallback ?? l10n.placesAutocompleteUnavailable);
+  }) => apiMessageFromBody(
+    body,
+    l10n,
+    fallback: fallback ?? l10n.placesAutocompleteUnavailable,
+  );
 }
 
 class PlacesApiException implements Exception {

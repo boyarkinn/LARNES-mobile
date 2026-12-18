@@ -1,5 +1,5 @@
+import 'package:larnes_mobile/l10n/registration_ar.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:larnes_mobile/core/api/api_client.dart';
 import 'package:larnes_mobile/core/api/api_error_body.dart';
 import 'package:larnes_mobile/core/api/auth_api.dart';
@@ -13,21 +13,20 @@ String _messageFromBody(
   dynamic body,
   AppLocalizations l10n, {
   String? fallback,
-}) =>
-    apiMessageFromBody(body, l10n, fallback: fallback);
+}) => apiMessageFromBody(body, l10n, fallback: fallback);
 
 class RegisterApi {
   RegisterApi(this._client);
 
   final ApiClient _client;
-  MobileConfig? _cachedConfig;
+  final _configs = <String, MobileConfig>{};
 
   Future<MobileConfig> fetchConfig({
     bool forceRefresh = false,
     String locale = 'ru',
   }) async {
-    if (_cachedConfig != null && !forceRefresh) {
-      return _cachedConfig!;
+    if (_configs[locale] != null && !forceRefresh) {
+      return _configs[locale]!;
     }
 
     try {
@@ -37,30 +36,25 @@ class RegisterApi {
       );
       final data = _asJsonMap(response.data);
       if (data != null && data['status'] == 'success') {
-        _cachedConfig = MobileConfig.fromJson(data);
-        return _cachedConfig!;
+        _configs[locale] = MobileConfig.fromJson(data);
+        return _configs[locale]!;
       }
     } on DioException {
       // Fallback for offline dev.
     }
 
-    return _cachedConfig ?? MobileConfig.fallback;
+    return _configs[locale] ?? MobileConfig.fallback;
   }
 
-  Future<String> sendOtp({
-    required RegisterContactChannel channel,
-    required String contact,
+  Future<RegisterFlowData> sendOtp({
+    required RegisterFlowData flow,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/register/send-otp',
-        data: {
-          'channel': _channelValue(channel),
-          'contact': contact,
-          'locale': locale,
-        },
+        data: {...flow.registrationContact, 'locale': locale},
       );
       final data = _asJsonMap(response.data);
       if (data == null || data['status'] != 'success') {
@@ -70,7 +64,21 @@ class RegisterApi {
       if (normalized == null || normalized.isEmpty) {
         throw RegisterApiException(l10n.sendCodeFailed);
       }
-      return normalized;
+      if (data['registrationVersion'] != 2 ||
+          data['phone'] is! String ||
+          data['email'] is! String ||
+          !['sms', 'email'].contains(data['channel'])) {
+        throw RegisterApiException(l10n.sendCodeFailed);
+      }
+      return RegisterFlowData(
+        accountType: flow.accountType,
+        phone: data['phone'] as String,
+        email: data['email'] as String,
+        contact: normalized,
+        channel: data['channel'] == 'email'
+            ? RegisterContactChannel.email
+            : RegisterContactChannel.sms,
+      );
     } on DioException catch (error) {
       throw RegisterApiException(
         _messageFromBody(
@@ -83,21 +91,15 @@ class RegisterApi {
   }
 
   Future<String> verifyOtp({
-    required RegisterContactChannel channel,
-    required String contact,
+    required RegisterFlowData flow,
     required String code,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/register/verify-otp',
-        data: {
-          'channel': _channelValue(channel),
-          'contact': contact,
-          'code': code,
-          'locale': locale,
-        },
+        data: {...flow.registrationContact, 'code': code, 'locale': locale},
       );
       final data = _asJsonMap(response.data);
       if (data == null || data['status'] != 'success') {
@@ -120,19 +122,14 @@ class RegisterApi {
   }
 
   Future<void> resendOtp({
-    required RegisterContactChannel channel,
-    required String contact,
+    required RegisterFlowData flow,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/register/resend-otp',
-        data: {
-          'channel': _channelValue(channel),
-          'contact': contact,
-          'locale': locale,
-        },
+        data: {...flow.registrationContact, 'locale': locale},
       );
       final data = _asJsonMap(response.data);
       if (data == null || data['status'] != 'success') {
@@ -152,19 +149,17 @@ class RegisterApi {
   Future<LoginResult> register({
     required RegisterFlowData flow,
     required String verificationToken,
-    required Map<String, String> profile,
+    required Map<String, dynamic> profile,
     required String idempotencyKey,
     required String termsVersionId,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/register',
         data: {
-          'accountType': _accountTypeValue(flow.accountType),
-          'channel': _channelValue(flow.channel),
-          'contact': flow.contact,
+          ...flow.registrationContact,
           'locale': locale,
           'idempotencyKey': idempotencyKey,
           'termsAccepted': true,
@@ -196,21 +191,6 @@ class RegisterApi {
           fallback: apiNetworkMessage(error, l10n),
         ),
       );
-    }
-  }
-
-  static String _channelValue(RegisterContactChannel channel) {
-    return channel == RegisterContactChannel.email ? 'email' : 'sms';
-  }
-
-  static String _accountTypeValue(RegisterAccountType accountType) {
-    switch (accountType) {
-      case RegisterAccountType.parent:
-        return 'parent';
-      case RegisterAccountType.teacher:
-        return 'teacher';
-      case RegisterAccountType.networkOwner:
-        return 'network_owner';
     }
   }
 }

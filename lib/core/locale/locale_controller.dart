@@ -9,6 +9,18 @@ class LocaleController extends ChangeNotifier {
   final Future<void> Function(String code)? onAccountLocale;
   Locale _locale = const Locale('ru');
   bool _isLoaded = false;
+  bool _arabicRegistration = false;
+  Locale get registrationLocale =>
+      _arabicRegistration ? const Locale('ar') : _locale;
+
+  Future<void> setRegistrationLocale(Locale value) async {
+    _arabicRegistration = value.languageCode == 'ar';
+    if (!_arabicRegistration && value != _locale) {
+      await setLocale(value);
+    } else {
+      notifyListeners();
+    }
+  }
 
   Locale get locale => _locale;
   String get localeCode => _locale.languageCode;
@@ -25,6 +37,7 @@ class LocaleController extends ChangeNotifier {
   }
 
   Future<void> setLocale(Locale locale) async {
+    _arabicRegistration = false;
     if (_locale == locale) {
       return;
     }

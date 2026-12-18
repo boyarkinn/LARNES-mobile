@@ -5,12 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:larnes_mobile/core/auth/auth_scope.dart';
 import 'package:larnes_mobile/core/api/register_api.dart';
-import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/features/auth/auth_flow_labels.dart';
 import 'package:larnes_mobile/features/auth/models/register_flow.dart';
 import 'package:larnes_mobile/features/auth/theme/auth_theme.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_buttons.dart';
-import 'package:larnes_mobile/features/auth/widgets/auth_header.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_text_field.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_web_flow_shell.dart';
 import 'package:larnes_mobile/features/auth/widgets/otp_input.dart';
@@ -79,25 +77,24 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
     });
 
     try {
-      final locale = LocaleScope.of(context).localeCode;
-      final verificationToken = await AuthScope.of(context).registerApi.verifyOtp(
-        channel: widget.flow.channel,
-        contact: widget.flow.contact,
-        code: code,
-        locale: locale,
-      );
+      final locale = Localizations.localeOf(context).languageCode;
+      final verificationToken = await AuthScope.of(
+        context,
+      ).registerApi.verifyOtp(flow: widget.flow, code: code, locale: locale);
       if (!mounted) {
         return;
       }
 
-      final nextFlow = widget.flow.copyWith(verificationToken: verificationToken);
+      final nextFlow = widget.flow.copyWith(
+        verificationToken: verificationToken,
+      );
       if (widget.flow.accountType == RegisterAccountType.parent) {
-        context.push(
+        context.pushReplacement(
           '/register/parent/school-offers',
           extra: nextFlow,
         );
       } else {
-        context.push(
+        context.pushReplacement(
           '/register/${widget.flow.accountType.routeSlug}/profile',
           extra: nextFlow,
         );
@@ -123,15 +120,14 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
     });
 
     try {
-      final locale = LocaleScope.of(context).localeCode;
-      await AuthScope.of(context).registerApi.resendOtp(
-        channel: widget.flow.channel,
-        contact: widget.flow.contact,
-        locale: locale,
-      );
+      final locale = Localizations.localeOf(context).languageCode;
+      await AuthScope.of(
+        context,
+      ).registerApi.resendOtp(flow: widget.flow, locale: locale);
       if (!mounted) {
         return;
       }
+      _otpController.clear();
       setState(() => _successMessage = l10n.codeResent);
       _startCooldown();
     } on RegisterApiException catch (error) {
@@ -162,7 +158,7 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final canResend = _secondsLeft == 0 && !_isResending;
+    final canResend = _secondsLeft == 0 && !_isResending && !_isSubmitting;
 
     return AuthWebFlowShell(
       onBack: () => context.pop(),
@@ -182,7 +178,8 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
           ),
           const SizedBox(height: AuthMetrics.formGap),
           if (_error != null) AuthErrorBanner(message: _error!),
-          if (_successMessage != null) AuthSuccessBanner(message: _successMessage!),
+          if (_successMessage != null)
+            AuthSuccessBanner(message: _successMessage!),
           OtpInput(controller: _otpController, useWebAuthStyle: true),
           const SizedBox(height: 12),
           if (canResend)
@@ -206,7 +203,7 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
             label: l10n.registerWizardOtpSubmit,
             isLoading: _isSubmitting,
             useWebAuthStyle: true,
-            onPressed: _isSubmitting ? null : _continue,
+            onPressed: _isSubmitting || _isResending ? null : _continue,
           ),
           const SizedBox(height: 8),
           AuthTextLink(

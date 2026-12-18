@@ -1,8 +1,7 @@
+import 'package:larnes_mobile/l10n/registration_ar.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:larnes_mobile/core/api/api_client.dart';
 import 'package:larnes_mobile/core/api/auth_api.dart';
-import 'package:larnes_mobile/core/api/register_api.dart';
 import 'package:larnes_mobile/features/auth/models/register_flow.dart';
 import 'package:larnes_mobile/l10n/app_localizations.dart';
 
@@ -16,7 +15,11 @@ Map<String, dynamic>? _asJsonMap(dynamic body) {
   return null;
 }
 
-String _messageFromBody(dynamic body, AppLocalizations l10n, {String? fallback}) {
+String _messageFromBody(
+  dynamic body,
+  AppLocalizations l10n, {
+  String? fallback,
+}) {
   final map = _asJsonMap(body);
   final message = map?['message'];
   if (message is String && message.isNotEmpty) {
@@ -95,18 +98,16 @@ class RegisterSchoolOffersApi {
   final ApiClient _client;
 
   Future<List<PendingSchoolOffer>> listOffers({
-    required RegisterContactChannel channel,
-    required String contact,
+    required RegisterFlowData flow,
     required String verificationToken,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/register/school-offers',
         data: {
-          'channel': channel == RegisterContactChannel.email ? 'email' : 'sms',
-          'contact': contact,
+          ...flow.registrationContact,
           'verificationToken': verificationToken,
           'locale': locale,
         },
@@ -117,28 +118,34 @@ class RegisterSchoolOffersApi {
       }
       final offers = data['offers'] as List<dynamic>? ?? const [];
       return offers
-          .map((item) => PendingSchoolOffer.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) => PendingSchoolOffer.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
           .toList();
     } on DioException catch (error) {
       throw RegisterSchoolOffersApiException(
-        _messageFromBody(error.response?.data, l10n, fallback: l10n.requestFailed),
+        _messageFromBody(
+          error.response?.data,
+          l10n,
+          fallback: l10n.requestFailed,
+        ),
       );
     }
   }
 
   Future<void> skip({
-    required RegisterContactChannel channel,
-    required String contact,
+    required RegisterFlowData flow,
     required String verificationToken,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/register/school-offers/skip',
         data: {
-          'channel': channel == RegisterContactChannel.email ? 'email' : 'sms',
-          'contact': contact,
+          ...flow.registrationContact,
           'verificationToken': verificationToken,
           'locale': locale,
         },
@@ -149,7 +156,11 @@ class RegisterSchoolOffersApi {
       }
     } on DioException catch (error) {
       throw RegisterSchoolOffersApiException(
-        _messageFromBody(error.response?.data, l10n, fallback: l10n.requestFailed),
+        _messageFromBody(
+          error.response?.data,
+          l10n,
+          fallback: l10n.requestFailed,
+        ),
       );
     }
   }
@@ -158,7 +169,7 @@ class RegisterSchoolOffersApi {
     required Map<String, dynamic> payload,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/register/school-offers/complete',
@@ -178,7 +189,11 @@ class RegisterSchoolOffersApi {
       );
     } on DioException catch (error) {
       throw RegisterSchoolOffersApiException(
-        _messageFromBody(error.response?.data, l10n, fallback: l10n.requestFailed),
+        _messageFromBody(
+          error.response?.data,
+          l10n,
+          fallback: l10n.requestFailed,
+        ),
       );
     }
   }

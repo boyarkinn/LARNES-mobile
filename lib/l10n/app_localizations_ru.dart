@@ -134,6 +134,43 @@ class AppLocalizationsRu extends AppLocalizations {
   String get loginFailed => 'Не удалось войти. Попробуйте позже.';
 
   @override
+  String get registrationChildDocument =>
+      'Согласие на обработку данных ребёнка';
+
+  @override
+  String get registrationPhoneLabel => 'Телефон с кодом страны (+7…)';
+
+  @override
+  String get registrationEmailChoice => 'Получить код по почте';
+
+  @override
+  String get registrationAutoChoice => 'Вернуться к SMS';
+
+  @override
+  String get registrationNoLastName => 'У меня нет фамилии';
+
+  @override
+  String get registrationExtraName => 'Отчество / имена (необязательно)';
+
+  @override
+  String get registrationRequiredFields => 'Заполните обязательные поля.';
+
+  @override
+  String get registrationCity => 'Выберите город';
+
+  @override
+  String get registrationVerifiedContact => 'Подтверждён';
+
+  @override
+  String get registrationUnverifiedContact => 'Не подтверждён';
+
+  @override
+  String get registrationGetEmailCode => 'Получить код по почте';
+
+  @override
+  String get registrationPasswordWithLength => 'Пароль (8–100 символов)';
+
+  @override
   String get registerTitle => 'Регистрация';
 
   @override

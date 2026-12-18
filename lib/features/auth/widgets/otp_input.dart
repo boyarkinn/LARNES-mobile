@@ -76,16 +76,23 @@ class _OtpInputState extends State<OtpInput> {
   }
 
   void _onChanged(int index, String value) {
-    final digits = value.replaceAll(RegExp(r'\D'), '');
-    if (digits.isEmpty) {
-      _cells[index].text = '';
+    if (value.isEmpty) {
       _emit();
       return;
     }
-    _cells[index].text = digits.substring(digits.length - 1);
-    if (index < widget.length - 1) {
-      _nodes[index + 1].requestFocus();
+    // An IME can paste the entire code into any focused cell.
+    final start = value.length >= widget.length ? 0 : index;
+    if (start == 0 && value.length >= widget.length) {
+      for (final cell in _cells) {
+        cell.clear();
+      }
     }
+    var next = start;
+    for (final digit in value.split('')) {
+      if (next == widget.length) break;
+      _cells[next++].text = digit;
+    }
+    _nodes[next == widget.length ? next - 1 : next].requestFocus();
     _emit();
   }
 
@@ -99,7 +106,8 @@ class _OtpInputState extends State<OtpInput> {
   }
 
   KeyEventResult _onCellKeyEvent(int index, KeyEvent event) {
-    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.backspace) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.backspace) {
       return KeyEventResult.ignored;
     }
 
@@ -117,7 +125,9 @@ class _OtpInputState extends State<OtpInput> {
         color: isFocused ? const Color(0xFFF8FAFF) : AuthColors.surfaceStrong,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isFocused ? AuthColors.cobalt : const Color.fromRGBO(26, 29, 46, 0.18),
+          color: isFocused
+              ? AuthColors.cobalt
+              : const Color.fromRGBO(26, 29, 46, 0.18),
         ),
         boxShadow: isFocused
             ? const [
@@ -196,11 +206,13 @@ class _OtpInputState extends State<OtpInput> {
             textAlignVertical: TextAlignVertical.center,
             style: _digitStyle,
             keyboardType: TextInputType.number,
-            maxLength: 1,
+            autofillHints: const [AutofillHints.oneTimeCode],
             decoration: _hiddenFieldDecoration,
             inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              _OtpCellFormatter(onBackspaceWhenEmpty: () => _backspaceFrom(index)),
+              _OtpCellFormatter(
+                length: widget.length,
+                onBackspaceWhenEmpty: () => _backspaceFrom(index),
+              ),
             ],
             onChanged: (value) => _onChanged(index, value),
           ),
@@ -209,25 +221,18 @@ class _OtpInputState extends State<OtpInput> {
     );
 
     if (widget.useWebAuthStyle) {
-      return Expanded(
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: cell,
-        ),
-      );
+      return Expanded(child: AspectRatio(aspectRatio: 1, child: cell));
     }
 
     return Expanded(
-      child: SizedBox(
-        height: _legacyCellHeight,
-        child: cell,
-      ),
+      child: SizedBox(height: _legacyCellHeight, child: cell),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Row(
+      textDirection: TextDirection.ltr,
       children: [
         for (var index = 0; index < widget.length; index++) ...[
           if (index > 0) SizedBox(width: widget.useWebAuthStyle ? 8 : 8),
@@ -239,7 +244,11 @@ class _OtpInputState extends State<OtpInput> {
 }
 
 class _OtpCellFormatter extends TextInputFormatter {
-  const _OtpCellFormatter({required this.onBackspaceWhenEmpty});
+  const _OtpCellFormatter({
+    required this.length,
+    required this.onBackspaceWhenEmpty,
+  });
+  final int length;
 
   final VoidCallback onBackspaceWhenEmpty;
 
@@ -252,14 +261,23 @@ class _OtpCellFormatter extends TextInputFormatter {
       onBackspaceWhenEmpty();
     }
 
-    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.isEmpty) {
-      return const TextEditingValue(text: '');
+    var digits = newValue.text
+        .replaceAllMapped(
+          RegExp('[٠-٩۰-۹]'),
+          (m) => (m[0]!.codeUnitAt(0) & 15).toString(),
+        )
+        .replaceAll(RegExp(r'\D'), '');
+    if (oldValue.text.isNotEmpty &&
+        oldValue.selection.isCollapsed &&
+        digits.length > 1 &&
+        digits.length != length) {
+      digits = oldValue.selection.baseOffset == 0
+          ? digits.substring(0, digits.length - 1)
+          : digits.substring(1);
     }
-
     return TextEditingValue(
-      text: digits[digits.length - 1],
-      selection: const TextSelection.collapsed(offset: 1),
+      text: digits,
+      selection: TextSelection.collapsed(offset: digits.length),
     );
   }
 }

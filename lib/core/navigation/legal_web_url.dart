@@ -4,7 +4,7 @@ String buildLegalHubUrl({
   required String locale,
   String base = AppConfig.publicBaseUrl,
 }) {
-  final language = locale == 'en' ? 'en' : 'ru';
+  final language = locale == 'en' || locale == 'ar' ? locale : 'ru';
   return buildAppWebUrl('/$language/legal', base: base);
 }
 

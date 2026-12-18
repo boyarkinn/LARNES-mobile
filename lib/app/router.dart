@@ -1,3 +1,4 @@
+import 'package:larnes_mobile/features/auth/registration_locale.dart';
 import 'package:larnes_mobile/features/admin/screens/account/account_city_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:larnes_mobile/features/availability/availability_screen.dart';
@@ -161,7 +162,8 @@ GoRouter createAppRouter({
       ),
       GoRoute(
         path: '/register',
-        builder: (context, state) => const RegisterTypeScreen(),
+        builder: (context, state) =>
+            RegistrationLocale(child: const RegisterTypeScreen()),
         routes: [
           GoRoute(
             path: ':type/contact',
@@ -170,9 +172,11 @@ GoRouter createAppRouter({
                 state.pathParameters['type'],
               );
               if (type == null) {
-                return const RegisterTypeScreen();
+                return RegistrationLocale(child: const RegisterTypeScreen());
               }
-              return RegisterContactScreen(accountType: type);
+              return RegistrationLocale(
+                child: RegisterContactScreen(accountType: type),
+              );
             },
           ),
           GoRoute(
@@ -180,9 +184,9 @@ GoRouter createAppRouter({
             builder: (context, state) {
               final flow = state.extra;
               if (flow is! RegisterFlowData) {
-                return const RegisterTypeScreen();
+                return RegistrationLocale(child: const RegisterTypeScreen());
               }
-              return RegisterOtpScreen(flow: flow);
+              return RegistrationLocale(child: RegisterOtpScreen(flow: flow));
             },
           ),
           GoRoute(
@@ -190,9 +194,11 @@ GoRouter createAppRouter({
             builder: (context, state) {
               final flow = state.extra;
               if (flow is! RegisterFlowData) {
-                return const RegisterTypeScreen();
+                return RegistrationLocale(child: const RegisterTypeScreen());
               }
-              return RegisterSchoolOffersScreen(flow: flow);
+              return RegistrationLocale(
+                child: RegisterSchoolOffersScreen(flow: flow),
+              );
             },
           ),
           GoRoute(
@@ -200,9 +206,11 @@ GoRouter createAppRouter({
             builder: (context, state) {
               final flow = state.extra;
               if (flow is! RegisterFlowData) {
-                return const RegisterTypeScreen();
+                return RegistrationLocale(child: const RegisterTypeScreen());
               }
-              return RegisterProfileScreen(flow: flow);
+              return RegistrationLocale(
+                child: RegisterProfileScreen(flow: flow),
+              );
             },
           ),
         ],

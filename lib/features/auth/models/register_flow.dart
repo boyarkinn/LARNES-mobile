@@ -34,6 +34,8 @@ class RegisterFlowData {
   const RegisterFlowData({
     required this.accountType,
     this.contact = '',
+    this.phone = '',
+    this.email = '',
     this.channel = RegisterContactChannel.sms,
     this.verificationToken = '',
     this.selectedSchoolOfferChildIds = const [],
@@ -43,6 +45,19 @@ class RegisterFlowData {
 
   final RegisterAccountType accountType;
   final String contact;
+  final String phone;
+  final String email;
+
+  Map<String, dynamic> get registrationContact => {
+    'registrationVersion': 2,
+    'accountType': accountType == RegisterAccountType.networkOwner
+        ? 'network_owner'
+        : accountType.name,
+    'phone': phone,
+    'email': email,
+    'channel': channel.name,
+    if (contact.isNotEmpty) 'contact': contact,
+  };
   final RegisterContactChannel channel;
   final String verificationToken;
   final List<String> selectedSchoolOfferChildIds;
@@ -61,6 +76,8 @@ class RegisterFlowData {
   }) {
     return RegisterFlowData(
       accountType: accountType,
+      phone: phone,
+      email: email,
       contact: contact ?? this.contact,
       channel: channel ?? this.channel,
       verificationToken: verificationToken ?? this.verificationToken,

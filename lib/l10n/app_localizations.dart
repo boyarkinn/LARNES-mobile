@@ -332,6 +332,78 @@ abstract class AppLocalizations {
   /// **'Sign in failed. Try again later.'**
   String get loginFailed;
 
+  /// No description provided for @registrationChildDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Child data processing consent'**
+  String get registrationChildDocument;
+
+  /// No description provided for @registrationPhoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone with country code (+1…)'**
+  String get registrationPhoneLabel;
+
+  /// No description provided for @registrationEmailChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use email instead'**
+  String get registrationEmailChoice;
+
+  /// No description provided for @registrationAutoChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use SMS when available'**
+  String get registrationAutoChoice;
+
+  /// No description provided for @registrationNoLastName.
+  ///
+  /// In en, this message translates to:
+  /// **'I don’t have a family name'**
+  String get registrationNoLastName;
+
+  /// No description provided for @registrationExtraName.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional names (optional)'**
+  String get registrationExtraName;
+
+  /// No description provided for @registrationRequiredFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the required fields.'**
+  String get registrationRequiredFields;
+
+  /// No description provided for @registrationCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a city'**
+  String get registrationCity;
+
+  /// No description provided for @registrationVerifiedContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get registrationVerifiedContact;
+
+  /// No description provided for @registrationUnverifiedContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Unverified'**
+  String get registrationUnverifiedContact;
+
+  /// No description provided for @registrationGetEmailCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Get code by email'**
+  String get registrationGetEmailCode;
+
+  /// No description provided for @registrationPasswordWithLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Password (8–100 characters)'**
+  String get registrationPasswordWithLength;
+
   /// No description provided for @registerTitle.
   ///
   /// In en, this message translates to:

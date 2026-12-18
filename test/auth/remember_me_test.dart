@@ -9,6 +9,7 @@ import 'package:larnes_mobile/core/auth/token_storage.dart';
 import 'package:larnes_mobile/core/locale/locale_controller.dart';
 import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/features/auth/screens/login_screen.dart';
+import 'package:larnes_mobile/features/auth/widgets/login_identifier.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_buttons.dart';
 import 'package:larnes_mobile/l10n/app_localizations.dart';
 
@@ -25,6 +26,44 @@ class MemoryTokenStorage extends TokenStorage {
 const profile = {'id': 'synthetic-user', 'accountType': 'teacher'};
 
 void main() {
+  test(
+    'login detects only complete phone numbers, including shared country codes',
+    () {
+      for (final value in [
+        '',
+        '+7',
+        '+1',
+        '+79',
+        '123user',
+        '9990004001a',
+        'dev-123456',
+        '123.456',
+        '9990004001@example.test',
+        'alex+79990004001@example.test',
+        '+9991234',
+      ]) {
+        expect(loginPhone(value), isNull, reason: value);
+      }
+      for (final value in [
+        '9990004001',
+        '89990004001',
+        '79990004001',
+        '+٧٩٩٩٠٠٠٤٠٠١',
+        '+7 (999) 000-40-01',
+      ]) {
+        expect(loginPhone(value)?.international, '+79990004001', reason: value);
+      }
+      for (final item in {
+        '+77012345678': 'KZ',
+        '+14155552671': 'US',
+        '+12045551234': 'CA',
+        '+971501234567': 'AE',
+      }.entries) {
+        expect(loginPhone(item.key)?.isoCode.name, item.value);
+      }
+    },
+  );
+
   test(
     'API sends opt-in, restores token after restart and clears it on logout',
     () async {
@@ -188,7 +227,38 @@ void main() {
         await tester.tap(find.text(rememberLabel));
         await tester.pump();
         expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, true);
-        await tester.enterText(find.byType(TextField).first, 'example');
+        final identifier = find.byType(TextField).first;
+        await tester.enterText(identifier, '+7');
+        await tester.pump();
+        expect(find.text('🇷🇺'), findsNothing);
+        await tester.enterText(identifier, '+79990004001');
+        await tester.pump();
+        expect(find.text('🇷🇺'), findsOneWidget);
+        expect(fields.first.controller!.text, '+7 999 000-40-01');
+        await tester.enterText(identifier, '9990004001');
+        await tester.pump();
+        expect(fields.first.controller!.text, '9990004001');
+        await tester.showKeyboard(find.byType(TextField).last);
+        await tester.pumpAndSettle();
+        expect(fields.first.controller!.text, '+7 999 000-40-01');
+        await tester.enterText(identifier, '123.user@example.test');
+        await tester.pump();
+        expect(find.text('🇷🇺'), findsNothing);
+        expect(fields.first.controller!.text, '123.user@example.test');
+        final controller = fields.first.controller!;
+        controller.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: controller.text.length,
+        );
+        await tester.enterText(identifier, '+77012345678');
+        await tester.pump();
+        expect(controller.text, contains(' '));
+        expect(find.text('🇰🇿'), findsOneWidget);
+        await tester.enterText(identifier, '${controller.text}@example.test');
+        await tester.pump();
+        expect(controller.text, '+77012345678@example.test');
+        expect(find.text('🇰🇿'), findsNothing);
+        await tester.enterText(identifier, 'example');
         await tester.enterText(find.byType(TextField).last, 'synthetic');
         tester.testTextInput.log.clear();
         await tester.ensureVisible(find.byType(AuthPrimaryButton));

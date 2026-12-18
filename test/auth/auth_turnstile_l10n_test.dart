@@ -28,7 +28,7 @@ void main() {
     expect(en.registerWizardStepContact, 'Contact');
     expect(ru.passwordResetWizardStepPassword, 'Новый пароль');
     expect(en.passwordResetWizardStepPassword, 'New password');
-    expect(ru.loginFieldLabel, 'Логин, email или телефон');
+    expect(ru.loginFieldLabel, 'Логин, почта или телефон');
     expect(en.loginFieldLabel, 'Username, email or phone');
   });
 }

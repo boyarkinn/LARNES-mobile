@@ -2,11 +2,71 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:larnes_mobile/core/routing/home_path_mapper.dart';
 
 void main() {
+  test('login, reset and family setup keep the same invite', () {
+    const invite = '/invite/lesson?token=test%2Bvalue';
+    String? next = invite;
+    for (final path in [
+      '/login',
+      '/password-reset',
+      '/password-reset/otp',
+      '/password-reset/password',
+    ]) {
+      next = Uri.parse(authPath(path, next)).queryParameters['from'];
+      expect(next, invite);
+    }
+    final gate = resolvePostAuthDestination(
+      accountType: 'parent',
+      homePath: '/parent',
+      familySetupComplete: false,
+      redirectPath: next,
+    );
+    expect(Uri.parse(gate).path, '/parent/family-setup');
+    expect(
+      resolveAppRedirect(
+        isLoading: false,
+        isAuthenticated: true,
+        path: '/parent/family-setup',
+        accountType: 'parent',
+        familySetupComplete: true,
+        from: Uri.parse(gate).queryParameters['from'],
+      ),
+      invite,
+    );
+    for (final invalid in [
+      '//example.org',
+      'https://example.org',
+      '/parent/../admin',
+      '/parent/%2e%2e/admin',
+      '/admin/account',
+      '/login',
+      '/password-reset',
+      '/parent/family-setup',
+    ]) {
+      expect(allowedDestination('parent', invalid), isNull);
+    }
+    const guardian = '/invite/family-guardian?token=example';
+    expect(
+      resolvePostAuthDestination(
+        accountType: 'parent',
+        homePath: '/parent',
+        familySetupComplete: false,
+        redirectPath: guardian,
+      ),
+      guardian,
+    );
+  });
+
   group('mapHomePathToMobile', () {
     test('maps parent and network web paths', () {
       expect(mapHomePathToMobile('/parent'), '/parent');
-      expect(mapHomePathToMobile('/parent/family-setup'), '/parent/family-setup');
-      expect(mapHomePathToMobile('/parent/family-join-dedup'), '/parent/family-join-dedup');
+      expect(
+        mapHomePathToMobile('/parent/family-setup'),
+        '/parent/family-setup',
+      );
+      expect(
+        mapHomePathToMobile('/parent/family-join-dedup'),
+        '/parent/family-join-dedup',
+      );
       expect(mapHomePathToMobile('/parent/child-1'), '/parent');
       expect(mapHomePathToMobile('/network'), '/network');
       expect(mapHomePathToMobile('/network/centers'), '/network');
@@ -226,7 +286,7 @@ void main() {
           familySetupComplete: false,
           redirectPath: '/parent/account',
         ),
-        '/parent/family-setup',
+        '/parent/family-setup?from=%2Fparent%2Faccount',
       );
     });
 

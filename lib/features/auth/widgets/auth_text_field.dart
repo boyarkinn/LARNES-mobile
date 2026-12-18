@@ -20,6 +20,8 @@ class AuthInput extends StatefulWidget {
     this.errorText,
     this.onSubmitted,
     this.readOnly = false,
+    this.prefixIcon,
+    this.inputFormatters,
   });
 
   final TextEditingController controller;
@@ -33,6 +35,8 @@ class AuthInput extends StatefulWidget {
   final String? errorText;
   final ValueChanged<String>? onSubmitted;
   final bool readOnly;
+  final Widget? prefixIcon;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   State<AuthInput> createState() => _AuthInputState();
@@ -42,7 +46,8 @@ class _AuthInputState extends State<AuthInput> {
   bool _passwordVisible = false;
   bool _capsLock = false;
 
-  bool get _isPasswordField => widget.obscureText || widget.enablePasswordToggle;
+  bool get _isPasswordField =>
+      widget.obscureText || widget.enablePasswordToggle;
 
   bool get _hideText => _isPasswordField && !_passwordVisible;
 
@@ -72,13 +77,23 @@ class _AuthInputState extends State<AuthInput> {
             label: widget.label,
             child: TextField(
               controller: widget.controller,
+              inputFormatters: widget.inputFormatters,
               readOnly: widget.readOnly,
               obscureText: _hideText,
               keyboardType: widget.keyboardType,
+              textDirection:
+                  widget.keyboardType == TextInputType.phone ||
+                      widget.keyboardType == TextInputType.emailAddress
+                  ? TextDirection.ltr
+                  : null,
+              autocorrect:
+                  !widget.obscureText &&
+                  widget.keyboardType != TextInputType.emailAddress,
               textInputAction: widget.textInputAction,
               autofillHints: widget.autofillHints,
               onSubmitted: widget.onSubmitted,
-              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w400,
@@ -91,13 +106,10 @@ class _AuthInputState extends State<AuthInput> {
                   color: AuthColors.placeholder,
                 ),
                 filled: true,
-                fillColor: hasError ? AuthColors.dangerSoft : AuthColors.surfaceStrong,
-                contentPadding: EdgeInsets.fromLTRB(
-                  14,
-                  14,
-                  _isPasswordField ? 52 : 14,
-                  14,
-                ),
+                fillColor: hasError
+                    ? AuthColors.dangerSoft
+                    : AuthColors.surfaceStrong,
+                contentPadding: const EdgeInsets.all(14),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AuthRadii.input),
                   borderSide: BorderSide(
@@ -108,15 +120,23 @@ class _AuthInputState extends State<AuthInput> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AuthRadii.input),
-                  borderSide: const BorderSide(color: AuthColors.cobalt, width: 1),
+                  borderSide: const BorderSide(
+                    color: AuthColors.cobalt,
+                    width: 1,
+                  ),
                 ),
+                prefixIcon: widget.prefixIcon,
                 suffixIcon: _isPasswordField
                     ? Semantics(
                         button: true,
-                        label: _passwordVisible ? l10n.passwordHide : l10n.passwordShow,
+                        label: _passwordVisible
+                            ? l10n.passwordHide
+                            : l10n.passwordShow,
                         child: IconButton(
                           onPressed: () {
-                            setState(() => _passwordVisible = !_passwordVisible);
+                            setState(
+                              () => _passwordVisible = !_passwordVisible,
+                            );
                           },
                           icon: Icon(
                             _passwordVisible

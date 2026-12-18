@@ -6,7 +6,7 @@ AppLocalizations registrationMessages(String locale) => locale == 'ar'
     ? RegistrationArabic()
     : lookupAppLocalizations(Locale(locale));
 
-/// Only used by the registration routes and their API errors.
+/// Arabic for sign-in, recovery, registration and their API errors.
 class RegistrationArabic extends AppLocalizationsEn {
   RegistrationArabic() : super('ar');
   @override
@@ -175,4 +175,70 @@ class RegistrationArabic extends AppLocalizationsEn {
   String get registrationTermsTeacher => 'أوافق على اتفاقية الاستخدام.';
   @override
   String get registrationTermsNetworkOwner => 'أوافق على اتفاقية الاستخدام.';
+  @override
+  String get countrySearch => 'البلد أو رمز الاتصال';
+  @override
+  String get loginTitle => 'تسجيل الدخول';
+  @override
+  String get loginEyebrow => 'تسجيل الدخول';
+  @override
+  String get loginPending => 'جارٍ الدخول…';
+  @override
+  String get loginNoAccount => 'ليس لديك حساب؟';
+  @override
+  String get loginRegisterLink => 'إنشاء حساب';
+  @override
+  String get loginFieldLabel => 'اسم المستخدم أو البريد أو الهاتف';
+  @override
+  String get forgotPassword => 'نسيت كلمة المرور؟';
+  @override
+  String get rememberMe => 'تذكّرني';
+  @override
+  String get signInButton => 'تسجيل الدخول';
+  @override
+  String get loginFailed => 'تعذّر تسجيل الدخول. حاول مجددًا.';
+  @override
+  String get passwordResetTitle => 'استعادة كلمة المرور';
+  @override
+  String get passwordResetWizardStepContact => 'وسيلة التواصل';
+  @override
+  String get passwordResetWizardStepOtp => 'الرمز';
+  @override
+  String get passwordResetWizardStepPassword => 'كلمة مرور جديدة';
+  @override
+  String get passwordResetContactStepTitle => 'وسيلة التواصل';
+  @override
+  String get passwordResetOtpStepTitle => 'رمز التأكيد';
+  @override
+  String get passwordResetPasswordStepTitle => 'كلمة مرور جديدة';
+  @override
+  String get passwordResetContactHint =>
+      'اختر رقم الهاتف أو البريد الإلكتروني المؤكّد في حسابك.';
+  @override
+  String get passwordResetContactLabel => 'الهاتف أو البريد الإلكتروني';
+  @override
+  String get passwordResetOtpResent => 'تم إرسال رمز جديد.';
+  @override
+  String get passwordResetPasswordHint =>
+      'أدخل كلمة مرور من ٨ إلى ١٠٠ حرف. بعد الحفظ سيتم تسجيل دخولك وإنهاء الجلسات السابقة.';
+  @override
+  String get passwordResetNewPasswordLabel => 'كلمة المرور الجديدة';
+  @override
+  String get passwordResetConfirmPasswordLabel => 'تأكيد كلمة المرور';
+  @override
+  String get passwordResetSubmit => 'حفظ كلمة المرور';
+  @override
+  String get passwordResetBackToLogin => 'العودة إلى تسجيل الدخول';
+  @override
+  String get passwordResetFailed => 'تعذّر تغيير كلمة المرور. حاول مرة أخرى.';
+  @override
+  String get phoneChannel => 'الهاتف';
+  @override
+  String get emailChannel => 'البريد';
+  @override
+  String passwordResetOtpHintSms(String contact) =>
+      'أدخل الرمز المرسل إلى \u2066$contact\u2069';
+  @override
+  String passwordResetOtpHintEmail(String contact) =>
+      'أدخل الرمز المرسل إلى \u2066$contact\u2069. تحقّق من البريد غير المرغوب فيه أيضًا.';
 }

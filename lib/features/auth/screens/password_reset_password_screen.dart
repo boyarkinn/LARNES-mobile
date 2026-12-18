@@ -3,13 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:larnes_mobile/core/api/password_reset_api.dart';
 import 'package:larnes_mobile/core/auth/auth_scope.dart';
-import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/core/routing/home_path_mapper.dart';
 import 'package:larnes_mobile/features/auth/auth_flow_labels.dart';
 import 'package:larnes_mobile/features/auth/models/password_reset_flow.dart';
 import 'package:larnes_mobile/features/auth/theme/auth_theme.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_buttons.dart';
-import 'package:larnes_mobile/features/auth/widgets/auth_header.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_text_field.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_web_flow_shell.dart';
 import 'package:larnes_mobile/l10n/l10n_extensions.dart';
@@ -24,7 +22,8 @@ class PasswordResetPasswordScreen extends StatefulWidget {
       _PasswordResetPasswordScreenState();
 }
 
-class _PasswordResetPasswordScreenState extends State<PasswordResetPasswordScreen> {
+class _PasswordResetPasswordScreenState
+    extends State<PasswordResetPasswordScreen> {
   final _passwordController = TextEditingController();
   final _passwordRepeatController = TextEditingController();
   bool _isSubmitting = false;
@@ -56,7 +55,7 @@ class _PasswordResetPasswordScreenState extends State<PasswordResetPasswordScree
     });
 
     try {
-      final locale = LocaleScope.of(context).localeCode;
+      final locale = Localizations.localeOf(context).languageCode;
       final result = await AuthScope.of(context).passwordResetApi.setPassword(
         verificationToken: widget.flow.verificationToken,
         password: _passwordController.text,
@@ -74,12 +73,19 @@ class _PasswordResetPasswordScreenState extends State<PasswordResetPasswordScree
         resolvePostAuthDestination(
           accountType: AuthScope.of(context).user?.accountType,
           homePath: homePath,
+          redirectPath: GoRouterState.of(context).uri.queryParameters['from'],
           familySetupComplete: AuthScope.of(context).familySetupComplete,
         ),
       );
     } on PasswordResetApiException catch (error) {
+      if (!mounted) return;
+      if (error.verificationExpired && context.canPop()) {
+        context.pop(error.message);
+        return;
+      }
       setState(() => _error = error.message);
     } catch (_) {
+      if (!mounted) return;
       setState(() => _error = l10n.passwordResetFailed);
     } finally {
       if (mounted) {
@@ -93,7 +99,14 @@ class _PasswordResetPasswordScreenState extends State<PasswordResetPasswordScree
     final l10n = context.l10n;
 
     return AuthWebFlowShell(
-      onBack: () => context.pop(),
+      onBack: () => context.canPop()
+          ? context.pop()
+          : context.go(
+              authPath(
+                '/login',
+                GoRouterState.of(context).uri.queryParameters['from'],
+              ),
+            ),
       stepLabels: passwordResetStepLabels(context),
       currentStep: 3,
       stepTitle: l10n.passwordResetPasswordStepTitle,
@@ -139,7 +152,12 @@ class _PasswordResetPasswordScreenState extends State<PasswordResetPasswordScree
           AuthTextLink(
             label: l10n.passwordResetBackToLogin,
             useWebAuthStyle: true,
-            onPressed: () => context.go('/login'),
+            onPressed: () => context.go(
+              authPath(
+                '/login',
+                GoRouterState.of(context).uri.queryParameters['from'],
+              ),
+            ),
           ),
         ],
       ),

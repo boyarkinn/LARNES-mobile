@@ -4,6 +4,7 @@
   "availabilityLoadFailed": "Could not open the calendar. Check your connection and try again.",
   "availabilityRetry": "Try again",
   "appTitle": "LARNES",
+  "countrySearch": "Country or calling code",
   "loginTitle": "Sign in",
   "loginEyebrow": "Sign in",
   "loginPending": "Signing in…",

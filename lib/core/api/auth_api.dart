@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:larnes_mobile/l10n/registration_ar.dart';
 import 'package:larnes_mobile/l10n/app_localizations.dart';
 import 'package:larnes_mobile/core/api/api_client.dart';
 import 'package:larnes_mobile/core/api/api_error_body.dart';
@@ -122,10 +122,19 @@ class DeviceEnrollmentLoginOutcome extends LoginOutcome {
 
 typedef LoginResult = UserLoginOutcome;
 
+typedef PhoneCountry = ({String name, String prefix});
+
 class AuthApi {
   AuthApi(this._client);
 
   final ApiClient _client;
+
+  Future<List<PhoneCountry>> phoneCountries(String locale) async {
+    final response = await _client.dio.get('/api/mobile/auth/phone-countries',
+      queryParameters: {'locale': locale});
+    final rows = response.data['countries'] as List;
+    return [for (final row in rows) (name: row['name'] as String, prefix: row['prefix'] as String)];
+  }
 
   Future<LoginOutcome> login({
     required String login,
@@ -133,7 +142,7 @@ class AuthApi {
     String locale = 'ru',
     bool rememberMe = false,
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post<Map<String, dynamic>>(
         '/api/mobile/auth/login',

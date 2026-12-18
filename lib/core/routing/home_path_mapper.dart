@@ -138,6 +138,8 @@ bool parentNeedsFamilySetup(String? accountType, bool? familySetupComplete) =>
 
 /// Redirect target for [GoRouter], or `null` when navigation may proceed.
 String? resolveAppRedirect({
+  String? from,
+  String? requestedLocation,
   required bool isLoading,
   required bool isAuthenticated,
   required String path,
@@ -169,7 +171,7 @@ String? resolveAppRedirect({
       !isAuthenticated &&
       !isAuthRoute(path) &&
       !isOpenInviteRoute(path)) {
-    return '/login';
+    return authPath('/login', requestedLocation);
   }
 
   if (isAuthenticated && isParentRoute(path) && !isParentAccount(accountType)) {
@@ -193,14 +195,22 @@ String? resolveAppRedirect({
   if (isAuthenticated && isParentAccount(accountType)) {
     if (parentNeedsFamilySetup(accountType, familySetupComplete)) {
       if (isParentChildrenRoute(path)) {
-        return '/parent/family-setup';
+        return authPath('/parent/family-setup', requestedLocation);
       }
     } else if (isFamilySetupRoute(path)) {
-      return '/parent';
+      return allowedDestination('parent', from) ?? '/parent';
     }
   }
 
   if (isAuthenticated && (path == '/login' || path == '/splash')) {
+    if (path == '/login' && from != null) {
+      return resolvePostAuthDestination(
+        accountType: accountType,
+        homePath: defaultMobileHomeForAccountType(accountType),
+        familySetupComplete: familySetupComplete,
+        redirectPath: from,
+      );
+    }
     if (path == '/splash') {
       if (hasDeviceToken) return '/kiosk';
       if (isParentAccount(accountType) &&
@@ -236,23 +246,72 @@ String resolveParentChildrenDestination({required bool? familySetupComplete}) {
   return '/parent';
 }
 
-/// После login / register / password-reset: gate для parent, иначе homePath или redirect.
+const _invitePaths = {
+  '/invite/lesson',
+  '/invite/family-guardian',
+  '/invite/family-join-request',
+  '/invite/family-adult-claim',
+  '/invite/preaccount-claim',
+};
+
+String? _safePath(String? raw) {
+  if (raw == null ||
+      !raw.startsWith('/') ||
+      raw.startsWith('//') ||
+      RegExp(r'[\x00-\x1f\\#]').hasMatch(raw)) {
+    return null;
+  }
+  final path = raw.split('?').first;
+  if (RegExp(r'%(2e|2f|5c)', caseSensitive: false).hasMatch(path) ||
+      path.split('/').any((part) => part == '..' || part == '.') ||
+      Uri.tryParse(raw) == null ||
+      isFamilySetupRoute(path)) {
+    return null;
+  }
+  if (_invitePaths.contains(path) ||
+      isParentRoute(path) ||
+      isNetworkRoute(path) ||
+      isAdminRoute(path) ||
+      path == '/home') {
+    return path;
+  }
+  return null;
+}
+
+String authPath(String route, String? from) => _safePath(from) == null
+    ? route
+    : '$route?from=${Uri.encodeComponent(from!)}';
+
+String? allowedDestination(String? accountType, String? from) {
+  final path = _safePath(from);
+  if (path == null) return null;
+  final home = defaultMobileHomeForAccountType(accountType);
+  return _invitePaths.contains(path) ||
+          path == home ||
+          path.startsWith('$home/')
+      ? from
+      : null;
+}
+
 String resolvePostAuthDestination({
   required String? accountType,
   required String homePath,
   bool? familySetupComplete,
   String? redirectPath,
 }) {
-  if (isParentAccount(accountType) && familySetupComplete != true) {
-    return '/parent/family-setup';
+  final target = allowedDestination(accountType, redirectPath);
+  if (parentNeedsFamilySetup(accountType, familySetupComplete)) {
+    if (target != null &&
+        const {
+          '/invite/family-guardian',
+          '/invite/family-adult-claim',
+          '/invite/preaccount-claim',
+        }.contains(target.split('?').first)) {
+      return target;
+    }
+    return authPath('/parent/family-setup', target);
   }
-
-  final redirect = redirectPath?.trim();
-  if (redirect != null && redirect.isNotEmpty) {
-    return redirect;
-  }
-
-  return mapHomePathToMobile(homePath);
+  return target ?? mapHomePathToMobile(homePath);
 }
 
 /// Post-bootstrap navigation from `/splash`.

@@ -22,6 +22,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appTitle => 'LARNES';
 
   @override
+  String get countrySearch => 'Страна или код';
+
+  @override
   String get loginTitle => 'Вход';
 
   @override
@@ -58,7 +61,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get loginSubtitle => 'Телефон, email или логин и пароль';
 
   @override
-  String get loginFieldLabel => 'Логин, email или телефон';
+  String get loginFieldLabel => 'Логин, почта или телефон';
 
   @override
   String get passwordLabel => 'Пароль';

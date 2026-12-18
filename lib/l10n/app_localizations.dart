@@ -122,6 +122,12 @@ abstract class AppLocalizations {
   /// **'LARNES'**
   String get appTitle;
 
+  /// No description provided for @countrySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Country or calling code'**
+  String get countrySearch;
+
   /// No description provided for @loginTitle.
   ///
   /// In en, this message translates to:

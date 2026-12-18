@@ -4,7 +4,7 @@ import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/l10n/app_localizations.dart';
 import 'package:larnes_mobile/l10n/registration_ar.dart';
 
-/// Scope Arabic and RTL to registration. Existing cabinets retain their supported language.
+/// Scope Arabic and RTL to authentication. Existing cabinets retain their supported language.
 class RegistrationLocale extends InheritedWidget {
   RegistrationLocale({super.key, required Widget child})
     : super(child: _LocalizedRegistration(content: child));

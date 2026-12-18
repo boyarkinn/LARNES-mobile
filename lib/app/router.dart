@@ -106,6 +106,8 @@ GoRouter createAppRouter({
         isLoading: authSession.isLoading,
         isAuthenticated: authSession.isAuthenticated,
         path: state.matchedLocation,
+        requestedLocation: state.uri.toString(),
+        from: state.uri.queryParameters['from'],
         accountType: authSession.user?.accountType,
         hasDeviceToken: kioskRouteState.hasDeviceToken,
         familySetupComplete: authSession.familySetupComplete,
@@ -129,23 +131,23 @@ GoRouter createAppRouter({
       ),
       GoRoute(
         path: '/login',
-        builder: (context, state) => LoginScreen(
+        builder: (context, state) => RegistrationLocale(child: LoginScreen(
           authSession: authSession,
           redirectPath: state.uri.queryParameters['from'],
-        ),
+        )),
       ),
       GoRoute(
         path: '/password-reset',
-        builder: (context, state) => const PasswordResetContactScreen(),
+        builder: (context, state) => RegistrationLocale(child: const PasswordResetContactScreen()),
         routes: [
           GoRoute(
             path: 'otp',
             builder: (context, state) {
               final flow = state.extra;
               if (flow is! PasswordResetFlowData) {
-                return const PasswordResetContactScreen();
+                return RegistrationLocale(child: const PasswordResetContactScreen());
               }
-              return PasswordResetOtpScreen(flow: flow);
+              return RegistrationLocale(child: PasswordResetOtpScreen(flow: flow));
             },
           ),
           GoRoute(
@@ -153,9 +155,9 @@ GoRouter createAppRouter({
             builder: (context, state) {
               final flow = state.extra;
               if (flow is! PasswordResetFlowData) {
-                return const PasswordResetContactScreen();
+                return RegistrationLocale(child: const PasswordResetContactScreen());
               }
-              return PasswordResetPasswordScreen(flow: flow);
+              return RegistrationLocale(child: PasswordResetPasswordScreen(flow: flow));
             },
           ),
         ],
@@ -332,7 +334,7 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: 'family-setup',
-                    builder: (context, state) => const FamilySetupScreen(),
+                    builder: (context, state) => FamilySetupScreen(redirectPath: state.uri.queryParameters['from']),
                   ),
                   GoRoute(
                     path: 'family/confirm-children',

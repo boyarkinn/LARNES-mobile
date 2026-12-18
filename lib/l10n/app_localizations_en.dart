@@ -22,6 +22,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'LARNES';
 
   @override
+  String get countrySearch => 'Country or calling code';
+
+  @override
   String get loginTitle => 'Sign in';
 
   @override

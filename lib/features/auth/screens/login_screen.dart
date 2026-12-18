@@ -11,6 +11,7 @@ import 'package:larnes_mobile/features/auth/widgets/auth_buttons.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_header.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_scaffold.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_text_field.dart';
+import 'package:larnes_mobile/features/auth/widgets/login_identifier.dart';
 import 'package:larnes_mobile/features/auth/theme/auth_theme.dart';
 import 'package:larnes_mobile/l10n/l10n_extensions.dart';
 
@@ -46,7 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final locale = LocaleScope.of(context).localeCode;
+      final locale = Localizations.localeOf(context).languageCode;
       final outcome = await widget.authSession.login(
         login: _loginController.text.trim(),
         password: _passwordController.text,
@@ -112,13 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             AuthCompactKicker(text: l10n.loginEyebrow),
             if (_error != null) AuthErrorBanner(message: _error!),
-            AuthInput(
-              controller: _loginController,
-              label: l10n.loginFieldLabel,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.username],
-            ),
+            LoginIdentifier(controller: _loginController, busy: _isSubmitting),
             const SizedBox(height: AuthMetrics.formGap),
             AuthInput(
               controller: _passwordController,
@@ -141,7 +136,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     label: l10n.forgotPassword,
                     align: Alignment.centerLeft,
                     useWebAuthStyle: true,
-                    onPressed: () => context.push('/password-reset'),
+                    onPressed: () => context.push(
+                      authPath('/password-reset', widget.redirectPath),
+                    ),
                   ),
                 ),
                 MergeSemantics(

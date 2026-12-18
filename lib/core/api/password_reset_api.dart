@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:larnes_mobile/l10n/registration_ar.dart';
 import 'package:larnes_mobile/core/api/api_client.dart';
 import 'package:larnes_mobile/core/api/api_error_body.dart';
 import 'package:larnes_mobile/core/api/auth_api.dart';
@@ -12,8 +12,7 @@ String _messageFromBody(
   dynamic body,
   AppLocalizations l10n, {
   String? fallback,
-}) =>
-    apiMessageFromBody(body, l10n, fallback: fallback);
+}) => apiMessageFromBody(body, l10n, fallback: fallback);
 
 class PasswordResetApi {
   PasswordResetApi(this._client);
@@ -24,7 +23,7 @@ class PasswordResetApi {
     required String contact,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/password-reset/send-otp',
@@ -62,15 +61,11 @@ class PasswordResetApi {
     required String code,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/password-reset/verify-otp',
-        data: {
-          'contact': contact,
-          'code': code,
-          'locale': locale,
-        },
+        data: {'contact': contact, 'code': code, 'locale': locale},
       );
       final data = _asJsonMap(response.data);
       if (data == null || data['status'] != 'success') {
@@ -96,7 +91,7 @@ class PasswordResetApi {
     required String contact,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/password-reset/resend-otp',
@@ -123,7 +118,7 @@ class PasswordResetApi {
     required String confirmPassword,
     String locale = 'ru',
   }) async {
-    final l10n = lookupAppLocalizations(Locale(locale));
+    final l10n = registrationMessages(locale);
     try {
       final response = await _client.dio.post(
         '/api/mobile/auth/password-reset/set-password',
@@ -136,7 +131,10 @@ class PasswordResetApi {
       );
       final data = _asJsonMap(response.data);
       if (data == null || data['status'] != 'success') {
-        throw PasswordResetApiException(_messageFromBody(data, l10n));
+        throw PasswordResetApiException(
+          _messageFromBody(data, l10n),
+          verificationExpired: data?['verificationExpired'] == true,
+        );
       }
       final token = data['token'] as String?;
       if (token == null || token.isEmpty) {
@@ -156,13 +154,19 @@ class PasswordResetApi {
           l10n,
           fallback: apiNetworkMessage(error, l10n),
         ),
+        verificationExpired:
+            _asJsonMap(error.response?.data)?['verificationExpired'] == true,
       );
     }
   }
 }
 
 class PasswordResetApiException implements Exception {
-  const PasswordResetApiException(this.message);
+  const PasswordResetApiException(
+    this.message, {
+    this.verificationExpired = false,
+  });
+  final bool verificationExpired;
   final String message;
 
   @override

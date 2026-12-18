@@ -7,6 +7,7 @@ import 'package:larnes_mobile/features/auth/models/register_flow.dart';
 import 'package:larnes_mobile/features/auth/theme/auth_theme.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_buttons.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_text_field.dart';
+import 'package:larnes_mobile/features/auth/widgets/auth_phone_input.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_web_flow_shell.dart';
 import 'package:larnes_mobile/l10n/l10n_extensions.dart';
 
@@ -86,17 +87,7 @@ class _RegisterContactScreenState extends State<RegisterContactScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_error != null) AuthErrorBanner(message: _error!),
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: AuthInput(
-              controller: _phone,
-              label: l10n.registrationPhoneLabel,
-              readOnly: _isSubmitting,
-              autofillHints: const [AutofillHints.telephoneNumber],
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.next,
-            ),
-          ),
+          AuthPhoneInput(controller: _phone, busy: _isSubmitting),
           const SizedBox(height: AuthMetrics.formGap),
           Directionality(
             textDirection: TextDirection.ltr,

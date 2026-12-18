@@ -1,16 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:larnes_mobile/core/routing/home_path_mapper.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:larnes_mobile/core/api/password_reset_api.dart';
 import 'package:larnes_mobile/core/auth/auth_scope.dart';
-import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/features/auth/auth_flow_labels.dart';
 import 'package:larnes_mobile/features/auth/models/password_reset_flow.dart';
 import 'package:larnes_mobile/features/auth/theme/auth_theme.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_buttons.dart';
-import 'package:larnes_mobile/features/auth/widgets/auth_header.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_text_field.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_web_flow_shell.dart';
 import 'package:larnes_mobile/features/auth/widgets/otp_input.dart';
@@ -50,17 +49,12 @@ class _PasswordResetOtpScreenState extends State<PasswordResetOtpScreen> {
   void _startCooldown() {
     _cooldownTimer?.cancel();
     setState(() => _secondsLeft = 60);
+    final deadline = DateTime.now().add(const Duration(seconds: 60));
     _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_secondsLeft <= 1) {
-        timer.cancel();
-        if (mounted) {
-          setState(() => _secondsLeft = 0);
-        }
-        return;
-      }
-      if (mounted) {
-        setState(() => _secondsLeft -= 1);
-      }
+      final left = (deadline.difference(DateTime.now()).inMilliseconds / 1000)
+          .ceil();
+      if (left <= 0) timer.cancel();
+      if (mounted) setState(() => _secondsLeft = left > 0 ? left : 0);
     });
   }
 
@@ -93,23 +87,32 @@ class _PasswordResetOtpScreenState extends State<PasswordResetOtpScreen> {
     });
 
     try {
-      final locale = LocaleScope.of(context).localeCode;
-      final verificationToken =
-          await AuthScope.of(context).passwordResetApi.verifyOtp(
-        contact: widget.flow.contact,
-        code: code,
-        locale: locale,
-      );
+      final locale = Localizations.localeOf(context).languageCode;
+      final verificationToken = await AuthScope.of(context).passwordResetApi
+          .verifyOtp(contact: widget.flow.contact, code: code, locale: locale);
       if (!mounted) {
         return;
       }
-      context.push(
-        '/password-reset/password',
+      final expired = await context.push<String>(
+        authPath(
+          '/password-reset/password',
+          GoRouterState.of(context).uri.queryParameters['from'],
+        ),
         extra: widget.flow.copyWith(verificationToken: verificationToken),
       );
+      if (!mounted) return;
+      _otpController.clear();
+      setState(() {
+        _error = expired;
+        _secondsLeft = 0;
+        _cooldownTimer?.cancel();
+      });
     } on PasswordResetApiException catch (error) {
+      if (!mounted) return;
+      _otpController.clear();
       setState(() => _error = error.message);
     } catch (_) {
+      if (!mounted) return;
       setState(() => _error = l10n.verifyCodeFailed);
     } finally {
       if (mounted) {
@@ -128,7 +131,7 @@ class _PasswordResetOtpScreenState extends State<PasswordResetOtpScreen> {
     });
 
     try {
-      final locale = LocaleScope.of(context).localeCode;
+      final locale = Localizations.localeOf(context).languageCode;
       await AuthScope.of(context).passwordResetApi.resendOtp(
         contact: widget.flow.contact,
         locale: locale,
@@ -136,11 +139,14 @@ class _PasswordResetOtpScreenState extends State<PasswordResetOtpScreen> {
       if (!mounted) {
         return;
       }
+      _otpController.clear();
       setState(() => _successMessage = l10n.passwordResetOtpResent);
       _startCooldown();
     } on PasswordResetApiException catch (error) {
+      if (!mounted) return;
       setState(() => _error = error.message);
     } catch (_) {
+      if (!mounted) return;
       setState(() => _error = l10n.resendFailed);
     } finally {
       if (mounted) {
@@ -152,14 +158,21 @@ class _PasswordResetOtpScreenState extends State<PasswordResetOtpScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final canResend = _secondsLeft == 0 && !_isResending;
+    final canResend = _secondsLeft == 0 && !_isResending && !_isSubmitting;
     final maskedContact = _maskContact(widget.flow.contact);
     final subtitle = widget.flow.channel == PasswordResetChannel.email
         ? l10n.passwordResetOtpHintEmail(maskedContact)
         : l10n.passwordResetOtpHintSms(maskedContact);
 
     return AuthWebFlowShell(
-      onBack: () => context.pop(),
+      onBack: () => context.canPop()
+          ? context.pop()
+          : context.go(
+              authPath(
+                '/login',
+                GoRouterState.of(context).uri.queryParameters['from'],
+              ),
+            ),
       stepLabels: passwordResetStepLabels(context),
       currentStep: 2,
       stepTitle: l10n.passwordResetOtpStepTitle,
@@ -176,7 +189,8 @@ class _PasswordResetOtpScreenState extends State<PasswordResetOtpScreen> {
           ),
           const SizedBox(height: AuthMetrics.formGap),
           if (_error != null) AuthErrorBanner(message: _error!),
-          if (_successMessage != null) AuthSuccessBanner(message: _successMessage!),
+          if (_successMessage != null)
+            AuthSuccessBanner(message: _successMessage!),
           OtpInput(controller: _otpController, useWebAuthStyle: true),
           const SizedBox(height: 12),
           if (canResend)
@@ -200,13 +214,18 @@ class _PasswordResetOtpScreenState extends State<PasswordResetOtpScreen> {
             label: l10n.registerWizardOtpSubmit,
             isLoading: _isSubmitting,
             useWebAuthStyle: true,
-            onPressed: _isSubmitting ? null : _continue,
+            onPressed: _isSubmitting || _isResending ? null : _continue,
           ),
           const SizedBox(height: 8),
           AuthTextLink(
             label: l10n.passwordResetBackToLogin,
             useWebAuthStyle: true,
-            onPressed: () => context.go('/login'),
+            onPressed: () => context.go(
+              authPath(
+                '/login',
+                GoRouterState.of(context).uri.queryParameters['from'],
+              ),
+            ),
           ),
         ],
       ),

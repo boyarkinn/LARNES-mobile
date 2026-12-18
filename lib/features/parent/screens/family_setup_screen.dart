@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:larnes_mobile/app/theme/parent_theme.dart';
 import 'package:larnes_mobile/core/api/family_setup_api.dart';
 import 'package:larnes_mobile/core/auth/auth_scope.dart';
+import 'package:larnes_mobile/core/routing/home_path_mapper.dart';
 import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/features/parent/widgets/account/account_widgets.dart';
 import 'package:larnes_mobile/features/parent/widgets/account/desk_text_field.dart';
@@ -16,7 +17,8 @@ import 'package:share_plus/share_plus.dart';
 
 /// Gate «Семья уже в LARNES?» — паритет с web `FamilySetupPanel`.
 class FamilySetupScreen extends StatefulWidget {
-  const FamilySetupScreen({super.key});
+  const FamilySetupScreen({super.key, this.redirectPath});
+  final String? redirectPath;
 
   @override
   State<FamilySetupScreen> createState() => _FamilySetupScreenState();
@@ -85,7 +87,7 @@ class _FamilySetupScreenState extends State<FamilySetupScreen> {
       }
       AuthScope.of(context).applyFamilySetup(snapshot);
       if (snapshot.isComplete) {
-        context.go('/parent');
+        context.go(allowedDestination('parent', widget.redirectPath) ?? '/parent');
         return;
       }
       var dedupAvailable = false;
@@ -152,7 +154,7 @@ class _FamilySetupScreenState extends State<FamilySetupScreen> {
         return;
       }
       if (snapshot.isComplete) {
-        context.go('/parent');
+        context.go(allowedDestination('parent', widget.redirectPath) ?? '/parent');
         return;
       }
       setState(() {
@@ -202,7 +204,7 @@ class _FamilySetupScreenState extends State<FamilySetupScreen> {
       if (!mounted) {
         return;
       }
-      context.go('/parent');
+      context.go(allowedDestination('parent', widget.redirectPath) ?? '/parent');
     } on FamilySetupApiException catch (error) {
       if (mounted) {
         setState(() {

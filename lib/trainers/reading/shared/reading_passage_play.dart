@@ -17,6 +17,7 @@ class ReadingPassagePlay extends StatefulWidget {
     required this.resetToken,
     required this.scene,
     required this.trainerKey,
+    this.letterStepEnds,
     this.clickOnLetter = false,
     this.note,
     this.beforeFade,
@@ -26,6 +27,7 @@ class ReadingPassagePlay extends StatefulWidget {
   final String instruction;
   final int letterCount;
   final int letterPauseMs;
+  final List<Duration>? letterStepEnds;
   final String resetToken;
   final bool clickOnLetter;
   final String? note;
@@ -133,10 +135,18 @@ class _ReadingPassagePlayState extends State<ReadingPassagePlay> {
       return;
     }
 
+    final letterStepEnds = widget.letterStepEnds;
+    if (letterStepEnds != null) {
+      _armScheduledVanish(letterStepEnds);
+      return;
+    }
+
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final skipLetterPause =
+        reduceMotion && widget.trainerKey != 'reading-vanish';
     var order = 0;
     _vanishTimer = Timer.periodic(
-      Duration(milliseconds: reduceMotion ? 16 : widget.letterPauseMs),
+      Duration(milliseconds: skipLetterPause ? 16 : widget.letterPauseMs),
       (timer) {
         if (!mounted) return;
         order += 1;
@@ -153,6 +163,30 @@ class _ReadingPassagePlayState extends State<ReadingPassagePlay> {
         }
       },
     );
+  }
+
+  void _armScheduledVanish(List<Duration> stepEnds) {
+    final clock = Stopwatch()..start();
+    var order = 0;
+
+    void advance() {
+      if (!mounted) return;
+      final elapsed = clock.elapsed;
+      final previous = order;
+      while (order < stepEnds.length && stepEnds[order] <= elapsed) {
+        order += 1;
+      }
+      if (order > previous) setState(() => _hiddenOrder = order);
+      if (order == stepEnds.length) {
+        _doneTimer = Timer(Duration.zero, () {
+          if (mounted) widget.onComplete?.call();
+        });
+      } else {
+        _vanishTimer = Timer(stepEnds[order] - clock.elapsed, advance);
+      }
+    }
+
+    _vanishTimer = Timer(stepEnds.first, advance);
   }
 
   @override

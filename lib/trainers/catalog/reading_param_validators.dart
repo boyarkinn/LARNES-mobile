@@ -26,6 +26,7 @@ import 'package:larnes_mobile/trainers/reading/reading_word_maze/model.dart';
 import 'package:larnes_mobile/trainers/reading/reading_grid_mask/model.dart';
 import 'package:larnes_mobile/trainers/reading/reading_snake/model.dart';
 import 'package:larnes_mobile/trainers/reading/reading_line_pace/model.dart';
+import 'package:larnes_mobile/trainers/reading/reading_vanish/model.dart';
 import 'package:larnes_mobile/trainers/reading/reading_noisy_text/model.dart';
 import 'package:larnes_mobile/trainers/reading/reading_pace_track/reading_pace_track_trainer.dart';
 import 'package:larnes_mobile/trainers/reading/reading_shutter/model.dart';
@@ -692,7 +693,15 @@ ValidateTrainerParamsResult validateReadingVanishParams(
 ) {
   final error = validatePassageAssignment(raw);
   if (error != null) return _fail(error);
-  return ValidateTrainerParamsResult.success(_passageSuccess(raw));
+  final speed = readingVanishWordsPerMinute(raw['wordsPerMinute']);
+  if (raw['wordsPerMinute'] != null && speed == null) {
+    return _fail('Укажите скорость от $readingVanishMinWordsPerMinute '
+        'до $readingVanishMaxWordsPerMinute слов в минуту.');
+  }
+  return ValidateTrainerParamsResult.success({
+    ..._passageSuccess(raw),
+    if (speed != null) 'wordsPerMinute': speed,
+  });
 }
 
 ValidateTrainerParamsResult validateReadingUpsideDownParams(

@@ -7,8 +7,24 @@ import 'package:larnes_mobile/trainers/reading/reading_echo/model.dart';
 import 'package:larnes_mobile/trainers/reading/reading_flash/model.dart';
 import 'package:larnes_mobile/trainers/reading/reading_find_span/model.dart';
 import 'package:larnes_mobile/trainers/reading/reading_word_maze/model.dart';
+import 'package:larnes_mobile/trainers/reading/reading_vanish/model.dart';
 
 void main() {
+  test('vanishing text gives every word the same time', () {
+    final plan = buildWordVanishPlan('Я читаю.', 60);
+    expect(
+      plan.stepEnds.map((end) => end.inMilliseconds),
+      [1000, 1200, 1400, 1600, 1800, 2000],
+    );
+    expect(plan.units.last.order, 6);
+    expect(
+      buildWordVanishPlan('Кто-то! 12', 120).stepEnds.last.inMilliseconds,
+      1000,
+    );
+    expect(readingVanishWordsPerMinute('75'), 75);
+    expect(readingVanishWordsPerMinute('75.5'), isNull);
+  });
+
   test('no params or retired passage id resolves local text', () {
     expect(resolvePassageText({'passageId': 'short-window'}), isEmpty);
     expect(

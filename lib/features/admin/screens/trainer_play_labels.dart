@@ -244,6 +244,13 @@ String trainerPlayFieldLabel(AppLocalizations l10n, String labelKey) {
         en: 'Pause per letter, ms',
         ar: 'وقفة لكل حرف، مللي ثانية',
       );
+    case 'vanishWordsPerMinuteLabel':
+      return _passageLabel(
+        l10n,
+        ru: 'Слов в минуту',
+        en: 'Words per minute',
+        ar: 'كلمات في الدقيقة',
+      );
     case 'shutterEdgeLabel':
       return _passageLabel(
         l10n,

@@ -51,6 +51,7 @@ class _FamilyAdultClaimInviteScreenState extends State<FamilyAdultClaimInviteScr
 
   final _otpController = TextEditingController();
   final _firstNameController = TextEditingController();
+  bool _noLastName = false;
   final _lastNameController = TextEditingController();
   final _patronymicController = TextEditingController();
   final _dateOfBirthController = TextEditingController();
@@ -320,7 +321,8 @@ class _FamilyAdultClaimInviteScreenState extends State<FamilyAdultClaimInviteScr
             token: widget.token,
             claimVerificationToken: claimToken,
             firstName: _firstNameController.text.trim(),
-            lastName: _lastNameController.text.trim(),
+            lastName: _noLastName ? '' : _lastNameController.text.trim(),
+            noLastName: _noLastName,
             patronymic: _patronymicController.text.trim(),
             dateOfBirth: dob,
             password: _passwordController.text,
@@ -538,9 +540,16 @@ class _FamilyAdultClaimInviteScreenState extends State<FamilyAdultClaimInviteScr
               ),
             ),
             const SizedBox(height: 12),
-            AuthInput(
-              controller: _lastNameController,
-              label: l10n.lastNameLabel,
+            if (!_noLastName)
+              AuthInput(
+                controller: _lastNameController,
+                label: l10n.lastNameLabel,
+              ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _noLastName,
+              onChanged: (v) => setState(() => _noLastName = v ?? false),
+              title: Text(l10n.registrationNoLastName),
             ),
             const SizedBox(height: AuthMetrics.formGap),
             AuthInput(
@@ -550,7 +559,7 @@ class _FamilyAdultClaimInviteScreenState extends State<FamilyAdultClaimInviteScr
             const SizedBox(height: AuthMetrics.formGap),
             AuthInput(
               controller: _patronymicController,
-              label: l10n.patronymicLabel,
+              label: l10n.registrationExtraName,
             ),
             const SizedBox(height: AuthMetrics.formGap),
             DateOfBirthTextField(

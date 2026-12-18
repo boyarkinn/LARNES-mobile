@@ -88,7 +88,7 @@ class _RegisterOtpScreenState extends State<RegisterOtpScreen> {
       final nextFlow = widget.flow.copyWith(
         verificationToken: verificationToken,
       );
-      if (widget.flow.accountType == RegisterAccountType.parent) {
+      if (widget.flow.accountType == RegisterAccountType.parent && widget.flow.guardianToken == null) {
         context.pushReplacement(
           '/register/parent/school-offers',
           extra: nextFlow,

@@ -209,7 +209,8 @@ class _IdentityState extends State<_IdentityScreen> {
               if (widget.editLogin &&
                   !_changingLogin &&
                   (user.accountType == 'teacher' ||
-                      user.accountType == 'network_owner')) ...[
+                      user.accountType == 'network_owner' ||
+                      user.accountType == 'staff')) ...[
                 const Divider(),
                 if (!user.phoneVerified)
                   SecondContact(

@@ -205,7 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
             AuthFormFoot(
               leadText: l10n.loginNoAccount,
               linkLabel: l10n.loginRegisterLink,
-              onLinkPressed: () => context.push('/register'),
+              onLinkPressed: () => context.push(registrationPath(widget.redirectPath)),
             ),
           ],
         ),

@@ -177,7 +177,7 @@ GoRouter createAppRouter({
                 return RegistrationLocale(child: const RegisterTypeScreen());
               }
               return RegistrationLocale(
-                child: RegisterContactScreen(accountType: type),
+                child: RegisterContactScreen(accountType: type, redirectPath: state.uri.queryParameters['from']),
               );
             },
           ),

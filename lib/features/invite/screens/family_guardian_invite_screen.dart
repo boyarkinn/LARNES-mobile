@@ -178,7 +178,7 @@ class _FamilyGuardianInviteScreenState extends State<FamilyGuardianInviteScreen>
           onLogin: () => context.go('/login?from=${Uri.encodeComponent(redirectPath)}'),
           registerLead: l10n.loginNoAccount,
           registerLabel: l10n.inviteFamilyGuardianRegister,
-          onRegister: () => context.go('/register'),
+          onRegister: () => context.push(registrationPath(redirectPath)),
         ),
       );
     }

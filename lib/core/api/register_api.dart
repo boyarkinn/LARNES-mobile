@@ -72,6 +72,7 @@ class RegisterApi {
       }
       return RegisterFlowData(
         accountType: flow.accountType,
+        redirectPath: flow.redirectPath,
         phone: data['phone'] as String,
         email: data['email'] as String,
         contact: normalized,

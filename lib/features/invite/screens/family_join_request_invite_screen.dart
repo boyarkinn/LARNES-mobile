@@ -105,6 +105,11 @@ class _FamilyJoinRequestInviteScreenState extends State<FamilyJoinRequestInviteS
       }
       context.go('/parent');
     } on FamilyInvitesApiException catch (error) {
+      if (error.code == 'name_collision' && mounted) {
+        final query = 'token=${Uri.encodeComponent(widget.token)}&kind=family-join-request';
+        context.go('/parent/family-join-dedup?$query');
+        return;
+      }
       if (mounted) {
         setState(() {
           _error = error.message;
@@ -150,7 +155,7 @@ class _FamilyJoinRequestInviteScreenState extends State<FamilyJoinRequestInviteS
           onLogin: () => context.go('/login?from=${Uri.encodeComponent(redirectPath)}'),
           registerLead: l10n.loginNoAccount,
           registerLabel: l10n.inviteFamilyJoinRequestRegister,
-          onRegister: () => context.go('/register'),
+          onRegister: () => context.push(registrationPath(redirectPath)),
         ),
       );
     }

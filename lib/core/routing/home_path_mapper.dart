@@ -282,6 +282,15 @@ String authPath(String route, String? from) => _safePath(from) == null
     ? route
     : '$route?from=${Uri.encodeComponent(from!)}';
 
+String registrationPath(String? from) {
+  final path = _safePath(from);
+  if (const {'/invite/family-guardian', '/invite/family-join-request', '/invite/lesson'}.contains(path)
+      && (Uri.tryParse(from!)?.queryParameters['token']?.trim().isNotEmpty ?? false)) {
+    return authPath('/register/parent/contact', from);
+  }
+  return authPath('/register', from);
+}
+
 String? allowedDestination(String? accountType, String? from) {
   final path = _safePath(from);
   if (path == null) return null;

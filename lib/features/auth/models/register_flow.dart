@@ -33,6 +33,7 @@ enum RegisterContactChannel { sms, email }
 class RegisterFlowData {
   const RegisterFlowData({
     required this.accountType,
+    this.redirectPath,
     this.contact = '',
     this.phone = '',
     this.email = '',
@@ -44,12 +45,22 @@ class RegisterFlowData {
   });
 
   final RegisterAccountType accountType;
+  final String? redirectPath;
+  String? get guardianToken {
+    if (accountType != RegisterAccountType.parent || redirectPath == null) return null;
+    final uri = Uri.tryParse(redirectPath!);
+    if (uri == null || uri.hasAuthority || uri.hasScheme || uri.path != '/invite/family-guardian') return null;
+    final token = uri.queryParameters['token']?.trim();
+    return token == null || token.isEmpty ? null : token;
+  }
+
   final String contact;
   final String phone;
   final String email;
 
   Map<String, dynamic> get registrationContact => {
     'registrationVersion': 2,
+    if (guardianToken != null) 'familyGuardianInviteToken': guardianToken,
     'accountType': accountType == RegisterAccountType.networkOwner
         ? 'network_owner'
         : accountType.name,
@@ -76,6 +87,7 @@ class RegisterFlowData {
   }) {
     return RegisterFlowData(
       accountType: accountType,
+      redirectPath: redirectPath,
       phone: phone,
       email: email,
       contact: contact ?? this.contact,

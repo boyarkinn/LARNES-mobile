@@ -25,25 +25,33 @@ class _ContactReminderState extends State<ContactReminder> {
               'teacher',
               'parent',
               'network_owner',
+              'staff',
               'admin',
             ].contains(user.accountType)) {
           return const SizedBox.shrink();
         }
+        final first = !user.phoneVerified && !user.emailVerified;
         final (message, open, later) = switch (Localizations.localeOf(
           context,
         ).languageCode) {
           'ru' => (
-            'Подтвердите второй контакт для восстановления доступа.',
+            first
+                ? 'Добавьте телефон или почту, чтобы можно было восстановить доступ.'
+                : 'Подтвердите второй контакт для восстановления доступа.',
             'К настройкам',
             'Позже',
           ),
           'ar' => (
-            'أكّد جهة اتصال ثانية لاستعادة حسابك.',
+            first
+                ? 'أضف رقم هاتف أو بريدًا إلكترونيًا لاستعادة حسابك.'
+                : 'أكّد جهة اتصال ثانية لاستعادة حسابك.',
             'إعدادات الحساب',
             'لاحقاً',
           ),
           _ => (
-            'Verify a second contact for account recovery.',
+            first
+                ? 'Add a phone number or email address for account recovery.'
+                : 'Verify a second contact for account recovery.',
             'Account settings',
             'Later',
           ),

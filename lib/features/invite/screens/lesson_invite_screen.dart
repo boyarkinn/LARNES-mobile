@@ -400,7 +400,7 @@ class _LessonInviteScreenState extends State<LessonInviteScreen>
                   context.go('/login?from=${Uri.encodeComponent(_redirectPath)}'),
               registerLead: l10n.loginNoAccount,
               registerLabel: l10n.inviteLessonRegister,
-              onRegister: () => context.go('/register'),
+              onRegister: () => context.push(registrationPath(_redirectPath)),
               extra: _guestJoined
                   ? Text(
                       l10n.inviteLessonGuestJoined,

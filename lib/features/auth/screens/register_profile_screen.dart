@@ -253,6 +253,7 @@ class _RegisterProfileScreenState extends State<RegisterProfileScreen> {
           resolvePostAuthDestination(
             accountType: auth.user?.accountType,
             homePath: homePath,
+            redirectPath: widget.flow.redirectPath,
             familySetupComplete: auth.familySetupComplete,
           ),
         );
@@ -278,6 +279,7 @@ class _RegisterProfileScreenState extends State<RegisterProfileScreen> {
         resolvePostAuthDestination(
           accountType: AuthScope.of(context).user?.accountType,
           homePath: homePath,
+          redirectPath: widget.flow.redirectPath,
           familySetupComplete: AuthScope.of(context).familySetupComplete,
         ),
       );

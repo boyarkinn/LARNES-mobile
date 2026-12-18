@@ -12,7 +12,9 @@ import 'package:larnes_mobile/features/auth/widgets/auth_web_flow_shell.dart';
 import 'package:larnes_mobile/l10n/l10n_extensions.dart';
 
 class RegisterContactScreen extends StatefulWidget {
-  const RegisterContactScreen({super.key, required this.accountType});
+  const RegisterContactScreen({super.key, required this.accountType, this.redirectPath});
+
+  final String? redirectPath;
 
   final RegisterAccountType accountType;
 
@@ -51,6 +53,7 @@ class _RegisterContactScreenState extends State<RegisterContactScreen> {
       final flow = await AuthScope.of(context).registerApi.sendOtp(
         flow: RegisterFlowData(
           accountType: widget.accountType,
+          redirectPath: widget.redirectPath,
           phone: _phone.text.trim(),
           email: _email.text.trim(),
           channel: _channel,
@@ -79,7 +82,13 @@ class _RegisterContactScreenState extends State<RegisterContactScreen> {
     final isPhone = _channel == RegisterContactChannel.sms;
 
     return AuthWebFlowShell(
-      onBack: () => context.pop(),
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/register');
+        }
+      },
       stepLabels: registerWizardStepLabels(context),
       currentStep: 1,
       stepTitle: l10n.registerContactStepTitle,

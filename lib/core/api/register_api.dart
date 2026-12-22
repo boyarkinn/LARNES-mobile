@@ -66,15 +66,16 @@ class RegisterApi {
       }
       if (data['registrationVersion'] != 2 ||
           data['phone'] is! String ||
-          data['email'] is! String ||
-          !['sms', 'email'].contains(data['channel'])) {
+          (data['email'] != null && data['email'] is! String) ||
+          !['sms', 'email'].contains(data['channel']) ||
+          normalized != data[data['channel'] == 'email' ? 'email' : 'phone']) {
         throw RegisterApiException(l10n.sendCodeFailed);
       }
       return RegisterFlowData(
         accountType: flow.accountType,
         redirectPath: flow.redirectPath,
         phone: data['phone'] as String,
-        email: data['email'] as String,
+        email: data['email'] as String? ?? '',
         contact: normalized,
         channel: data['channel'] == 'email'
             ? RegisterContactChannel.email

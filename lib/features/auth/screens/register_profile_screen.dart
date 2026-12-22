@@ -408,9 +408,12 @@ class _RegisterProfileScreenState extends State<RegisterProfileScreen> {
         ),
         child: Column(
           children: [
-            _contactRow(l10n, RegisterContactChannel.sms),
-            const SizedBox(height: 8),
-            _contactRow(l10n, RegisterContactChannel.email),
+            if (widget.flow.phone.isNotEmpty)
+              _contactRow(l10n, RegisterContactChannel.sms),
+            if (widget.flow.phone.isNotEmpty && widget.flow.email.isNotEmpty)
+              const SizedBox(height: 8),
+            if (widget.flow.email.isNotEmpty)
+              _contactRow(l10n, RegisterContactChannel.email),
           ],
         ),
       ),

@@ -5,6 +5,7 @@ import 'package:larnes_mobile/core/locale/locale_controller.dart';
 import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/features/auth/models/register_flow.dart';
 import 'package:larnes_mobile/features/auth/registration_locale.dart';
+import 'package:larnes_mobile/features/auth/screens/register_contact_screen.dart';
 import 'package:larnes_mobile/features/auth/theme/auth_theme.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_buttons.dart';
 import 'package:larnes_mobile/features/auth/widgets/auth_text_field.dart';
@@ -100,6 +101,38 @@ void main() {
     expect(controller.text, '123');
     await tester.enterText(find.byType(TextField).at(2), '');
     expect(controller.text, '12');
+  });
+
+  testWidgets('Registration offers only the available delivery channels', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      LocaleScope(
+        localeController: LocaleController(),
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: Locale('ru'),
+          home: RegisterContactScreen(accountType: RegisterAccountType.parent),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(RegisterContactScreen)),
+    )!;
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.last, 'test@example.test');
+    await tester.pump();
+    expect(find.text(l10n.registrationGetEmailCode), findsOneWidget);
+    expect(find.text(l10n.getCodeButton), findsNothing);
+    await tester.enterText(fields.first, '+79991112233');
+    await tester.pump();
+    expect(find.text(l10n.getCodeButton), findsOneWidget);
+    expect(find.text(l10n.registrationGetEmailCode), findsOneWidget);
+    await tester.enterText(fields.last, '');
+    await tester.pump();
+    expect(find.text(l10n.registrationGetEmailCode), findsNothing);
   });
 
   test('School registration keeps both contacts after verification', () {

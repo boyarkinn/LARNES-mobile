@@ -23,11 +23,19 @@ class RegisterContactScreen extends StatefulWidget {
 }
 
 class _RegisterContactScreenState extends State<RegisterContactScreen> {
-  RegisterContactChannel _channel = RegisterContactChannel.sms;
   final _phone = TextEditingController();
   final _email = TextEditingController();
   bool _isSubmitting = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _phone.addListener(_contactsChanged);
+    _email.addListener(_contactsChanged);
+  }
+
+  void _contactsChanged() => setState(() => _error = null);
 
   @override
   void dispose() {
@@ -36,9 +44,9 @@ class _RegisterContactScreenState extends State<RegisterContactScreen> {
     super.dispose();
   }
 
-  Future<void> _continue() async {
+  Future<void> _continue(RegisterContactChannel channel) async {
     final l10n = context.l10n;
-    if (_phone.text.trim().isEmpty || _email.text.trim().isEmpty) {
+    if (_phone.text.trim().isEmpty && _email.text.trim().isEmpty) {
       if (mounted) setState(() => _error = l10n.enterContact);
       return;
     }
@@ -56,7 +64,7 @@ class _RegisterContactScreenState extends State<RegisterContactScreen> {
           redirectPath: widget.redirectPath,
           phone: _phone.text.trim(),
           email: _email.text.trim(),
-          channel: _channel,
+          channel: channel,
         ),
         locale: locale,
       );
@@ -79,7 +87,11 @@ class _RegisterContactScreenState extends State<RegisterContactScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isPhone = _channel == RegisterContactChannel.sms;
+    final hasPhone = _phone.text.trim().isNotEmpty;
+    final hasEmail = _email.text.trim().isNotEmpty;
+    final primary = hasEmail && !hasPhone
+        ? RegisterContactChannel.email
+        : RegisterContactChannel.sms;
 
     return AuthWebFlowShell(
       onBack: () {
@@ -111,26 +123,20 @@ class _RegisterContactScreenState extends State<RegisterContactScreen> {
           ),
           const SizedBox(height: AuthMetrics.formGap),
           AuthPrimaryButton(
-            label: isPhone ? l10n.getCodeButton : l10n.registrationGetEmailCode,
+            label: primary == RegisterContactChannel.email
+                ? l10n.registrationGetEmailCode
+                : l10n.getCodeButton,
             isLoading: _isSubmitting,
             useWebAuthStyle: true,
-            onPressed: _isSubmitting ? null : _continue,
+            onPressed: _isSubmitting ? null : () => _continue(primary),
           ),
-          TextButton(
-            onPressed: _isSubmitting
-                ? null
-                : () => setState(() {
-                    _channel = isPhone
-                        ? RegisterContactChannel.email
-                        : RegisterContactChannel.sms;
-                    _error = null;
-                  }),
-            child: Text(
-              isPhone
-                  ? l10n.registrationEmailChoice
-                  : l10n.registrationAutoChoice,
+          if (hasPhone && hasEmail)
+            TextButton(
+              onPressed: _isSubmitting
+                  ? null
+                  : () => _continue(RegisterContactChannel.email),
+              child: Text(l10n.registrationGetEmailCode),
             ),
-          ),
         ],
       ),
     );

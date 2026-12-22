@@ -280,7 +280,8 @@ Map<String, dynamic> buildPlayParamsPayload(
     };
   }
 
-  if (config.trainerKey == 'topic-chain-table') {
+  if (config.trainerKey == 'topic-chain-table' ||
+      config.trainerKey == 'example-columns') {
     return {
       'actionCount': coerceInt(values['actionCount']) ?? 4,
       'exampleCount': coerceInt(values['exampleCount']) ?? 5,

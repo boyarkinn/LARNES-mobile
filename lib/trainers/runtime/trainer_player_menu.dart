@@ -49,11 +49,12 @@ class TrainerPlayerMenuModal extends StatelessWidget {
   final String continueLabel;
   final String exitLabel;
   final VoidCallback onContinue;
-  final VoidCallback onExit;
+  final VoidCallback? onExit;
   final TrainerPlayTheme theme;
 
   @override
   Widget build(BuildContext context) {
+    final exit = onExit;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -88,13 +89,15 @@ class TrainerPlayerMenuModal extends StatelessWidget {
                     theme: theme,
                     onTap: onContinue,
                   ),
-                  const Divider(height: 1, color: ParentColors.line),
-                  _MenuAction(
-                    label: exitLabel,
-                    isPrimary: false,
-                    theme: theme,
-                    onTap: onExit,
-                  ),
+                  if (exit != null) ...[
+                    const Divider(height: 1, color: ParentColors.line),
+                    _MenuAction(
+                      label: exitLabel,
+                      isPrimary: false,
+                      theme: theme,
+                      onTap: exit,
+                    ),
+                  ],
                 ],
               ),
             ),

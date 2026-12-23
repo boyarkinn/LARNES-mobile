@@ -1,13 +1,13 @@
-import 'package:larnes_mobile/trainers/reading/shared/reading_word_display.dart';
-import 'package:larnes_mobile/trainers/shared/trainer_ready_countdown.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:larnes_mobile/app/theme/parent_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:larnes_mobile/trainers/reading/shared/reading_word_display.dart';
+import 'package:larnes_mobile/trainers/shared/trainer_ready_countdown.dart';
 import 'package:larnes_mobile/trainers/runtime/runtime_snapshot.dart';
 import 'package:larnes_mobile/trainers/runtime/trainer_result_scope.dart';
-import 'package:larnes_mobile/trainers/runtime/trainer_play_button.dart';
 import 'package:larnes_mobile/trainers/shared/shuffled_cycle.dart';
 import 'package:larnes_mobile/trainers/shared/instruction/trainer_instruction_scene.dart';
 import 'package:larnes_mobile/trainers/reading/shared/reading_instruction.dart';
@@ -28,6 +28,7 @@ class ReadingWordColumnsTrainer extends StatefulWidget {
 class _ReadingWordColumnsState extends State<ReadingWordColumnsTrainer> {
   List<String> _words = [];
   ShuffledCycle? _sequence;
+  int _wordIndex = 0;
   String _phase = 'instruction', _instruction = '';
   int _length = 0;
   bool _loaded = false, _loading = false, _saving = false, _failed = false;
@@ -46,9 +47,8 @@ class _ReadingWordColumnsState extends State<ReadingWordColumnsTrainer> {
     );
     _words = (payload?['words'] as List? ?? []).whereType<String>().toList();
     if (_words.isNotEmpty) {
-      _sequence = ShuffledCycle.create(
-        _words.length,
-        Random().nextInt(0x100000000),
+      _sequence = wordColumnsSequence(
+        List<int>.generate(_words.length, (index) => index),
       );
     }
     unawaited(_restore());
@@ -64,13 +64,24 @@ class _ReadingWordColumnsState extends State<ReadingWordColumnsTrainer> {
         final raw = jsonDecode(saved);
         final sequence = ShuffledCycle.restore(raw['sequence'], _words.length);
         if (sequence != null &&
+            _sequence != null &&
             [
               'instruction',
               'ready',
               'reading',
               'finished',
             ].contains(raw['phase'])) {
-          _sequence = sequence;
+          final savedIndex = raw['wordIndex'];
+          _wordIndex = savedIndex is int &&
+                  savedIndex >= 0 &&
+                  savedIndex <= sequence.consumed
+              ? savedIndex
+              : sequence.consumed;
+          _sequence = wordColumnsSequence(
+            _sequence!.order,
+            consumed: sequence.consumed,
+            wordIndex: _wordIndex,
+          );
           _phase = raw['phase'];
           _failed = _phase == 'finished';
         }
@@ -89,6 +100,7 @@ class _ReadingWordColumnsState extends State<ReadingWordColumnsTrainer> {
     final value = jsonEncode({
       'phase': _phase,
       'sequence': _sequence!.toJson(),
+      'wordIndex': _wordIndex,
     });
     _writes = _writes.catchError((Object _) {}).then((_) async {
       await (await SharedPreferences.getInstance()).setString(key, value);
@@ -96,10 +108,13 @@ class _ReadingWordColumnsState extends State<ReadingWordColumnsTrainer> {
   }
 
   void _startInstruction() {
+    final language = Localizations.localeOf(context).languageCode;
     _cancel = startReadingInstruction(
       trainerKey: 'reading-word-columns',
-      fallbackText: wordColumnsInstructionText,
+      fallbackText:
+          wordColumnsInstructions[language] ?? wordColumnsInstructions['ru']!,
       fallbackMs: wordColumnsInstructionMs,
+      preferProvidedText: true,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
       isMounted: () => mounted,
       onFrame: (text, length) {
@@ -117,6 +132,22 @@ class _ReadingWordColumnsState extends State<ReadingWordColumnsTrainer> {
         }
       },
     );
+  }
+
+  void _move(int step) {
+    final current = _sequence;
+    if (_phase != 'reading' || current == null) return;
+    final next = moveWordColumns(
+      current.order,
+      consumed: current.consumed,
+      wordIndex: _wordIndex,
+      step: step,
+    );
+    setState(() {
+      _wordIndex = next.wordIndex;
+      _sequence = next.sequence;
+    });
+    _persist();
   }
 
   Future<void> _finish() async {
@@ -171,13 +202,37 @@ class _ReadingWordColumnsState extends State<ReadingWordColumnsTrainer> {
     if (_phase == 'instruction') {
       return TrainerInstructionScene(length: _length, text: _instruction);
     }
-    Widget button(String text, VoidCallback callback, {bool danger = false}) =>
-        TrainerPlayButton(
-          onPressed: callback,
-          danger: danger,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(text),
-        );
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    );
+    final retryStyle = FilledButton.styleFrom(
+      backgroundColor: ParentColors.shell,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      minimumSize: const Size(0, 48),
+      shape: buttonShape,
+    );
+    Widget arrow(
+      String text,
+      IconData icon,
+      Color color,
+      VoidCallback? onPressed,
+    ) => Tooltip(
+      message: text,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: const Color(0xFFF4D5DA),
+          disabledForegroundColor: const Color(0xFFA23241),
+          elevation: 0,
+          minimumSize: const Size(0, 56),
+          shape: buttonShape,
+        ),
+        child: Icon(icon, size: 36),
+      ),
+    );
     return LayoutBuilder(
       builder: (context, box) => Center(
         child: Padding(
@@ -207,39 +262,68 @@ class _ReadingWordColumnsState extends State<ReadingWordColumnsTrainer> {
                       'تعذّر حفظ النتيجة.',
                     ),
                   ),
-                  button(
-                    label(
-                      'Повторить сохранение',
-                      'Retry saving',
-                      'أعد محاولة الحفظ',
+                  FilledButton(
+                    onPressed: () => unawaited(_finish()),
+                    style: retryStyle,
+                    child: Text(
+                      label(
+                        'Повторить сохранение',
+                        'Retry saving',
+                        'أعد محاولة الحفظ',
+                      ),
                     ),
-                    () => unawaited(_finish()),
                   ),
                 ],
               ] else ...[
-                ReadingWordDisplay(
-                  word: _words[_sequence!.order[_sequence!.position]],
-                ),
-                const SizedBox(height: 32),
+                ReadingWordDisplay(word: _words[_sequence!.position]),
+                const SizedBox(height: 24),
                 Directionality(
                   textDirection: TextDirection.ltr,
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 384),
-                    child: Row(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: button(
-                            label('Завершить', 'Finish', 'إنهاء'),
-                            () => unawaited(_finish()),
-                            danger: true,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: arrow(
+                                label('Назад', 'Back', 'رجوع'),
+                                Icons.arrow_back_rounded,
+                                const Color(0xFFB93645),
+                                _wordIndex == 0 ? null : () => _move(-1),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: arrow(
+                                label('Вперёд', 'Forward', 'إلى الأمام'),
+                                Icons.arrow_forward_rounded,
+                                const Color(0xFF21764E),
+                                () => _move(1),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: button(label('Далее', 'Next', 'التالي'), () {
-                            setState(() => _sequence = _sequence!.advance());
-                            _persist();
-                          }),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: () => unawaited(_finish()),
+                          iconAlignment: IconAlignment.end,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFE5E5E5),
+                            foregroundColor: const Color(0xFF262626),
+                            elevation: 0,
+                            minimumSize: const Size(0, 56),
+                            textStyle: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            side: const BorderSide(color: Color(0xFFD4D4D4)),
+                            shape: buttonShape,
+                          ),
+                          icon: const Icon(Icons.close_rounded, size: 28),
+                          label: Text(label('СТОП', 'STOP', 'توقف')),
                         ),
                       ],
                     ),

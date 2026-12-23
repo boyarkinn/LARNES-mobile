@@ -230,6 +230,7 @@ void Function() startReadingInstruction({
   required void Function() onFinished,
   String? semanticKey,
   Future<void> Function()? playbackOverride,
+  bool preferProvidedText = false,
 }) {
   final playback = readingInstructionPlayback(
     fallbackMs: fallbackMs,
@@ -238,7 +239,7 @@ void Function() startReadingInstruction({
     semanticKey: semanticKey,
   );
   final cancelText = startReadingInstructionText(
-    text: playback.text,
+    text: preferProvidedText ? fallbackText : playback.text,
     durationMs: playback.durationMs,
     reduceMotion: reduceMotion,
     isMounted: isMounted,

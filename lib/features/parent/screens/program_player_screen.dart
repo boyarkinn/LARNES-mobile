@@ -229,7 +229,7 @@ class _ProgramPlayerScreenState extends State<ProgramPlayerScreen> {
       totalSteps: totalSteps,
       menuContinueLabel: l10n.parentProgramPlayMenuContinue,
       menuExitLabel: l10n.parentProgramPlayExit,
-      onExit: _exit,
+      onExit: step.trainerKey == 'example-columns' ? null : _exit,
       child: TrainerPlayer(
         key: ValueKey(step.id),
         resultContext: isWordListTrainerKey(step.trainerKey)

@@ -67,6 +67,7 @@ enum TrainerKey {
   staticExampleShow('static-example-show'),
   topicChainFlash('topic-chain-flash'),
   topicChainTable('topic-chain-table'),
+  exampleColumns('example-columns'),
   flyTrack('fly-track');
 
   const TrainerKey(this.apiValue);

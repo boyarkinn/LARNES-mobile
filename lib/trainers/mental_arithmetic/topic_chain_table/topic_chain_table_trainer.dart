@@ -1,19 +1,28 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:larnes_mobile/trainers/mental_arithmetic/chain_generator/generate.dart';
 import 'package:larnes_mobile/trainers/mental_arithmetic/chain_generator/types.dart';
+import 'package:larnes_mobile/trainers/mental_arithmetic/topic_chain_table/example_column_answer.dart';
 import 'package:larnes_mobile/trainers/mental_arithmetic/topic_chain_table/parse_step.dart';
 import 'package:larnes_mobile/trainers/shared/param_coerce.dart';
 import 'package:larnes_mobile/trainers/shared/trainer_scene.dart';
 import 'package:larnes_mobile/trainers/runtime/runtime_snapshot.dart';
+import 'package:larnes_mobile/trainers/runtime/trainer_pause_scope.dart';
 
 /// Web: `platform/src/trainers/mental-arithmetic/topic-chain-table/component.tsx`
 class TopicChainTableTrainer extends StatefulWidget {
   const TopicChainTableTrainer({
     super.key,
     required this.params,
+    this.checkAnswers = false,
+    this.onComplete,
   });
 
   final Map<String, dynamic> params;
+  final bool checkAnswers;
+  final VoidCallback? onComplete;
 
   @override
   State<TopicChainTableTrainer> createState() => _TopicChainTableTrainerState();
@@ -29,6 +38,7 @@ class _ColumnState {
 class _TopicChainTableTrainerState extends State<TopicChainTableTrainer> {
   static const _cellWidth = 92.0;
   static const _cellHeight = 52.0;
+  static const _completionDelay = Duration(milliseconds: 650);
   static const _edge = 3.0;
   static const _generateRetries = 8;
   static const _borderColor = Color(0xFF166534);
@@ -50,6 +60,10 @@ class _TopicChainTableTrainerState extends State<TopicChainTableTrainer> {
 
   List<_ColumnState> _columns = const [];
   String? _error;
+  final _correctAnswers = <int>{};
+  Timer? _completionTimer;
+  bool _completionSent = false;
+  bool _paused = false;
 
   @override
   void initState() {
@@ -60,9 +74,56 @@ class _TopicChainTableTrainerState extends State<TopicChainTableTrainer> {
   @override
   void didUpdateWidget(TopicChainTableTrainer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_semanticParamsChanged(oldWidget.params, widget.params)) {
+    if (oldWidget.checkAnswers != widget.checkAnswers ||
+        _semanticParamsChanged(oldWidget.params, widget.params) ||
+        (widget.checkAnswers &&
+            jsonEncode(oldWidget.params['__runtimeSnapshot']) !=
+                jsonEncode(widget.params['__runtimeSnapshot']))) {
       _regenerateAll();
     }
+    _scheduleCompletion();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _paused = TrainerPauseScope.isPaused(context);
+    _scheduleCompletion();
+  }
+
+  @override
+  void dispose() {
+    _completionTimer?.cancel();
+    super.dispose();
+  }
+
+  void _updateAnswer(int index, bool correct) {
+    if (correct) {
+      _correctAnswers.add(index);
+    } else {
+      _correctAnswers.remove(index);
+      _completionSent = false;
+    }
+    _scheduleCompletion();
+  }
+
+  void _scheduleCompletion() {
+    if (!widget.checkAnswers ||
+        _paused ||
+        _columns.isEmpty ||
+        _correctAnswers.length != _columns.length ||
+        widget.onComplete == null) {
+      _completionTimer?.cancel();
+      _completionTimer = null;
+      return;
+    }
+    if (_completionSent || _completionTimer != null) return;
+    _completionTimer = Timer(_completionDelay, () {
+      _completionTimer = null;
+      if (!mounted) return;
+      _completionSent = true;
+      widget.onComplete?.call();
+    });
   }
 
   bool _semanticParamsChanged(Map<String, dynamic> a, Map<String, dynamic> b) {
@@ -79,7 +140,10 @@ class _TopicChainTableTrainerState extends State<TopicChainTableTrainer> {
   String get _topicId => widget.params['topicId'] as String? ?? 'simple-1';
 
   List<List<ChainStep>>? get _fixedColumns {
-    final payload = readTrainerRuntimeSnapshot('topic-chain-table', widget.params);
+    final payload = readTrainerRuntimeSnapshot(
+      widget.checkAnswers ? 'example-columns' : 'topic-chain-table',
+      widget.params,
+    );
     final rawColumns = payload?['columns'];
     if (rawColumns is! List) return null;
     return rawColumns.map((rawColumn) {
@@ -120,6 +184,10 @@ class _TopicChainTableTrainerState extends State<TopicChainTableTrainer> {
   }
 
   void _regenerateAll() {
+    _completionTimer?.cancel();
+    _completionTimer = null;
+    _completionSent = false;
+    _correctAnswers.clear();
     final fixed = _fixedColumns;
     if (fixed != null) {
       setState(() {
@@ -203,6 +271,7 @@ class _TopicChainTableTrainerState extends State<TopicChainTableTrainer> {
   @override
   Widget build(BuildContext context) {
     final tableWidth = _columns.length * _cellWidth;
+    final editable = !widget.checkAnswers && _fixedColumns == null;
 
     return TrainerScene(
       child: ColoredBox(
@@ -228,7 +297,7 @@ class _TopicChainTableTrainerState extends State<TopicChainTableTrainer> {
                       ),
                     ),
                   if (_columns.isNotEmpty) ...[
-                    if (_fixedColumns == null) ...[
+                    if (editable) ...[
                       SizedBox(
                         width: tableWidth,
                         child: Row(
@@ -285,7 +354,7 @@ class _TopicChainTableTrainerState extends State<TopicChainTableTrainer> {
                                     edge: _edge,
                                     step: _columns[columnIndex]
                                         .steps[stepIndex],
-                                    onChanged: _fixedColumns == null
+                                    onChanged: editable
                                         ? (next) => _updateStep(
                                               columnIndex,
                                               stepIndex,
@@ -295,35 +364,55 @@ class _TopicChainTableTrainerState extends State<TopicChainTableTrainer> {
                                   ),
                               ],
                             ),
-                          Row(
-                            children: [
-                              for (var columnIndex = 0;
-                                  columnIndex < _columns.length;
-                                  columnIndex += 1)
-                                Container(
-                                  width: _cellWidth,
-                                  height: _cellHeight,
-                                  decoration: BoxDecoration(
-                                    color: _columnTone(columnIndex),
-                                    border: Border(
-                                      top: const BorderSide(
-                                        color: _borderColor,
-                                        width: _edge,
+                          if (!widget.checkAnswers)
+                            Row(
+                              children: [
+                                for (var columnIndex = 0;
+                                    columnIndex < _columns.length;
+                                    columnIndex += 1)
+                                  Container(
+                                    width: _cellWidth,
+                                    height: _cellHeight,
+                                    decoration: BoxDecoration(
+                                      color: _columnTone(columnIndex),
+                                      border: Border(
+                                        top: const BorderSide(
+                                          color: _borderColor,
+                                          width: _edge,
+                                        ),
+                                        right: columnIndex < _columns.length - 1
+                                            ? const BorderSide(
+                                                color: Colors.black87,
+                                                width: _edge,
+                                              )
+                                            : BorderSide.none,
                                       ),
-                                      right: columnIndex < _columns.length - 1
-                                          ? const BorderSide(
-                                              color: Colors.black87,
-                                              width: _edge,
-                                            )
-                                          : BorderSide.none,
                                     ),
                                   ),
-                                ),
-                            ],
-                          ),
+                              ],
+                            ),
                         ],
                       ),
                     ),
+                    if (widget.checkAnswers) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final (index, column) in _columns.indexed)
+                            SizedBox(
+                              width: _cellWidth,
+                              child: ExampleColumnAnswer(
+                                key: ObjectKey(column),
+                                index: index,
+                                steps: column.steps,
+                                onCorrectChanged: (correct) =>
+                                    _updateAnswer(index, correct),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ],
               ),

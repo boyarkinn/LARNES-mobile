@@ -24,7 +24,7 @@ class TrainerPlayShell extends StatefulWidget {
   final int totalSteps;
   final String menuContinueLabel;
   final String menuExitLabel;
-  final VoidCallback onExit;
+  final VoidCallback? onExit;
   final TrainerPlayTheme theme;
 
   /// Kiosk / program play: full-bleed stage padding (safe area only), same parchment as homework.
@@ -129,10 +129,12 @@ class _TrainerPlayShellState extends State<TrainerPlayShell> {
               exitLabel: widget.menuExitLabel,
               theme: widget.theme,
               onContinue: _closeMenu,
-              onExit: () {
-                _closeMenu();
-                widget.onExit();
-              },
+              onExit: widget.onExit == null
+                  ? null
+                  : () {
+                      _closeMenu();
+                      widget.onExit?.call();
+                    },
             ),
         ],
       ),

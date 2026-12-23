@@ -295,7 +295,7 @@ class _HomeworkPlayerScreenState extends State<HomeworkPlayerScreen> {
       totalSteps: totalSteps,
       menuContinueLabel: l10n.parentHomeworkPlayMenuContinue,
       menuExitLabel: l10n.parentHomeworkPlayExit,
-      onExit: _exit,
+      onExit: step.trainerKey == 'example-columns' ? null : _exit,
       child: step.trainerKey == 'topic-chain-flash'
           ? TopicChainRunGate(
               key: ValueKey('chain:${step.id}'),

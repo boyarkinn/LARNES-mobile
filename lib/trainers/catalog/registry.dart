@@ -115,6 +115,12 @@ final Map<TrainerKey, TrainerWidgetBuilder> trainerBuilders = {
       TopicChainFlashTrainer(params: params, onComplete: onComplete),
   TrainerKey.topicChainTable: ({required params, onComplete}) =>
       TopicChainTableTrainer(params: params),
+  TrainerKey.exampleColumns: ({required params, onComplete}) =>
+      TopicChainTableTrainer(
+        params: params,
+        checkAnswers: true,
+        onComplete: onComplete,
+      ),
   TrainerKey.flyTrack: ({required params, onComplete}) =>
       FlyTrackTrainer(params: params, onComplete: onComplete),
   TrainerKey.letterFindTap: ({required params, onComplete}) =>
@@ -684,6 +690,13 @@ final Map<TrainerKey, TrainerDefinition> trainerDefinitions = {
     title: 'Таблица цепочек',
     direction: TrainerDirection.mental,
     validate: validateTopicChainTableParams,
+  ),
+  TrainerKey.exampleColumns: TrainerDefinition(
+    key: TrainerKey.exampleColumns,
+    title: 'Столбики примеров',
+    direction: TrainerDirection.mental,
+    validate: validateTopicChainTableParams,
+    isInteractive: true,
   ),
   TrainerKey.flyTrack: TrainerDefinition(
     key: TrainerKey.flyTrack,

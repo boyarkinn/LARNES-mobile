@@ -59,7 +59,8 @@ Map<String, String> mergeStoredParamsIntoFormValues(
   }
 
   if (config.trainerKey == 'topic-chain-flash' ||
-      config.trainerKey == 'topic-chain-table') {
+      config.trainerKey == 'topic-chain-table' ||
+      config.trainerKey == 'example-columns') {
     if (params.containsKey('topicId')) {
       values['chainTopicId'] = stringifyTrainerFormValue(params['topicId']);
     }

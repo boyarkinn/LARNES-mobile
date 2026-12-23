@@ -156,7 +156,7 @@ class _TrainerPlayScreenState extends State<TrainerPlayScreen> {
       totalSteps: 1,
       menuContinueLabel: l10n.parentTrainersPlayMenuContinue,
       menuExitLabel: l10n.parentTrainersPlayExit,
-      onExit: _returnToParams,
+      onExit: widget.trainerKey == 'example-columns' ? null : _returnToParams,
       child: widget.trainerKey == 'topic-chain-flash'
           ? TopicChainRunGate(
               runContext: {

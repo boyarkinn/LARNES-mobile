@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:larnes_mobile/core/api/auth_api.dart';
 import 'package:larnes_mobile/core/auth/auth_session.dart';
+import 'package:larnes_mobile/core/auth/external_login.dart';
 import 'package:larnes_mobile/core/kiosk/kiosk_scope.dart';
 import 'package:larnes_mobile/core/locale/locale_scope.dart';
 import 'package:larnes_mobile/core/routing/home_path_mapper.dart';
@@ -31,6 +32,60 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isSubmitting = false;
   bool _rememberMe = false;
   String? _error;
+
+  Future<ExternalProvider?>? _option;
+
+  void _refreshOption() {
+    _option = widget.redirectPath == null && !widget.authSession.isAuthenticated
+        ? widget.authSession.externalLogin?.option()
+        : null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshOption();
+  }
+
+  @override
+  void didUpdateWidget(LoginScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.authSession != oldWidget.authSession ||
+        widget.redirectPath != oldWidget.redirectPath) {
+      _refreshOption();
+    }
+  }
+
+  Future<void> _startExternal(ExternalProvider provider) async {
+    final login = widget.authSession.externalLogin;
+    if (_isSubmitting || login == null || widget.authSession.isAuthenticated) {
+      return;
+    }
+    final locale = Localizations.localeOf(context).languageCode;
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+    try {
+      if (await login.option() != provider ||
+          !mounted ||
+          widget.authSession.externalLogin != login ||
+          widget.authSession.isAuthenticated ||
+          widget.redirectPath != null) {
+        return;
+      }
+      await login.start(provider, locale);
+    } catch (_) {
+      if (mounted) setState(() => _error = context.l10n.loginFailed);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _refreshOption();
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -113,6 +168,28 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             AuthCompactKicker(text: l10n.loginEyebrow),
             if (_error != null) AuthErrorBanner(message: _error!),
+            if (_option != null)
+              FutureBuilder<ExternalProvider?>(
+                future: _option,
+                builder: (context, snapshot) {
+                  final provider = snapshot.data;
+                  if (snapshot.connectionState != ConnectionState.done ||
+                      provider == null || widget.authSession.isAuthenticated) {
+                    return const SizedBox.shrink();
+                  }
+                  final russian = Localizations.localeOf(context).languageCode == 'ru';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AuthMetrics.formGap),
+                    child: AuthSecondaryButton(
+                      label: switch (provider) {
+                        ExternalProvider.google => 'Google',
+                        ExternalProvider.yandex => russian ? 'Яндекс ID' : 'Yandex ID',
+                      },
+                      onPressed: _isSubmitting ? null : () => _startExternal(provider),
+                    ),
+                  );
+                },
+              ),
             LoginIdentifier(controller: _loginController, busy: _isSubmitting),
             const SizedBox(height: AuthMetrics.formGap),
             AuthInput(

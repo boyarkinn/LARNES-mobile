@@ -8,6 +8,7 @@ import 'package:larnes_mobile/core/api/admin_trainers_api.dart';
 import 'package:larnes_mobile/core/api/admin_account_api.dart';
 import 'package:larnes_mobile/core/api/api_client.dart';
 import 'package:larnes_mobile/core/api/auth_api.dart';
+import 'package:larnes_mobile/core/auth/external_login.dart';
 import 'package:larnes_mobile/core/api/confirm_family_children_api.dart';
 import 'package:larnes_mobile/core/api/family_adult_claim_api.dart';
 import 'package:larnes_mobile/core/api/family_invites_api.dart';
@@ -28,13 +29,14 @@ import 'package:larnes_mobile/features/messenger/messenger_room.dart';
 import 'package:larnes_mobile/trainers/runtime/topic_chain_resume_store.dart';
 
 class AuthSession extends ChangeNotifier {
-  factory AuthSession({ApiClient? apiClient}) {
+  factory AuthSession({ApiClient? apiClient, ExternalLogin? externalLogin}) {
     final client = apiClient ?? ApiClient();
-    return AuthSession._(client);
+    return AuthSession._(client, externalLogin);
   }
 
-  AuthSession._(this._client) : _authApi = AuthApi(_client);
+  AuthSession._(this._client, this.externalLogin) : _authApi = AuthApi(_client);
 
+  final ExternalLogin? externalLogin;
   final ApiClient _client;
   final AuthApi _authApi;
 
